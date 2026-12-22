@@ -13,18 +13,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
-
-from ..core.http import client, request
 from ..core.models import Period, Site, SiteType
+from ..core.overpass import fetch_overpass
 from ..core.periods import parse_period
 from .base import register
-
-# Overpass has several mirrors; we try them in order when one is busy.
-OVERPASS_URLS = (
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-)
 
 QUERY = """
 [out:json][timeout:600];
@@ -52,16 +44,7 @@ class Kirker:
         target = raw_dir / f"{self.name}.json"
         if target.exists() and not refresh:
             return target
-        errors: list[str] = []
-        with client() as http:
-            for url in OVERPASS_URLS:
-                try:
-                    response = request(http, "POST", url, data={"data": QUERY})
-                    target.write_bytes(response.content)
-                    return target
-                except (RuntimeError, httpx.HTTPError) as error:
-                    errors.append(f"{url}: {error}")
-        raise RuntimeError("Overpass did not respond:\n  " + "\n  ".join(errors))
+        return fetch_overpass(QUERY, target)
 
     def parse(self, raw_path: Path) -> Iterator[Site]:
         payload = json.loads(raw_path.read_text(encoding="utf-8"))

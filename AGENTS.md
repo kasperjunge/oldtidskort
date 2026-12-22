@@ -65,7 +65,8 @@ Use the Makefile (`make help` lists everything):
 | `make check` | lint + typecheck + test |
 
 Useful CLI commands: `uv run oldtidskort sources`, `uv run oldtidskort build
-<source|runestones|all> [--refresh]`, `uv run oldtidskort site data|validate`,
+<source|runestones|map|all> [--refresh]` (`map` = only the four layers the web
+map uses), `uv run oldtidskort site data|validate`,
 `uv run oldtidskort inspect <source>`.
 
 `make data`/`make data-refresh` fetch public data over the network (Fund og
@@ -101,8 +102,8 @@ Never compute repo paths from `__file__` anywhere else.
 ## Testing expectations
 
 - Run `make check` before finishing any change; it must pass.
-- Run `make e2e` as well for UI changes (needs `npx playwright install
-  chromium` once).
+- Run `make e2e` as well for UI changes (needs `cd web && npx playwright
+  install chromium` once).
 - Add or update tests with behaviour changes: pytest for Python (no network;
   use fixtures), vitest for pure TS modules in `web/src/lib`, Playwright for
   user-visible flows.
@@ -111,9 +112,18 @@ Never compute repo paths from `__file__` anywhere else.
 ## Deploy
 
 Deployment is GitHub Actions only (`.github/workflows/deploy.yml`): on push to
-`main`, weekly (Monday 04:00 UTC) and on manual dispatch. It refreshes all data,
-builds and validates the site, deploys to GitHub Pages and verifies the live data
-file. To deploy manually: `gh workflow run deploy.yml --ref main`, then
+`main`, weekly (Monday 04:00 UTC) and on manual dispatch. It first runs the full
+CI (`ci.yml` as a reusable workflow), then refreshes the map layers
+(`oldtidskort build map --refresh`), builds the site, validates it (including the
+minimum feature counts in `site.MIN_COUNTS`), deploys to GitHub Pages and
+verifies the live data file.
+
+Prerequisite: the repository's Pages source must be **GitHub Actions**
+(`gh api repos/kasperjunge/oldtidskort/pages --jq .build_type` must print
+`workflow`; switch once with `gh api -X PUT repos/kasperjunge/oldtidskort/pages
+-f build_type=workflow`). With the legacy `gh-pages` branch source the workflow
+cannot publish. GitHub disables the weekly schedule after 60 days without
+repository activity; re-enable it with `gh workflow enable deploy.yml`. To deploy manually: `gh workflow run deploy.yml --ref main`, then
 `gh run watch`. Diagnose with `gh run view <run-id> --log-failed`. Never deploy
 unless explicitly asked; see `.agents/skills/deploy-oldtidskort/SKILL.md`.
 

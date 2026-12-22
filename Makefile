@@ -12,7 +12,7 @@ help: ## List the available targets
 setup: ## Install Python and web dependencies and the pre-commit hooks
 	$(UV) sync --extra dev
 	$(NPM) ci
-	uvx pre-commit install || true
+	uvx pre-commit install || echo 'warning: pre-commit hooks were not installed; run "uvx pre-commit install" inside the git checkout.' >&2
 
 data: ## Build every map layer and the combined dataset (uses the download cache)
 	$(UV) run oldtidskort build all

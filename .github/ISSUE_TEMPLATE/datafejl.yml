@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Tak for at hjælpe med datakvaliteten! Oldtidskort viser data fra Fund og Fortidsminder, Wikidata, Samnordisk runtextdatabas og OpenStreetMap. Er fejlen i selve kilden, er det mest effektivt at rette den dér — men meld den gerne her også, så vi kan se, om vores udvælgelse eller fortolkning er skyld i den.
+        Tak, fordi du hjælper med datakvaliteten! Oldtidskort viser data fra Fund og Fortidsminder, Wikidata, Samnordisk runtextdatabas og OpenStreetMap. Er fejlen i selve kilden, er det mest effektivt at rette den dér — men meld den gerne her også, så vi kan se, om vores udvælgelse eller fortolkning er skyld i den.
   - type: dropdown
     id: lag
     attributes:

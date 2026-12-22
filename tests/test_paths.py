@@ -3,7 +3,12 @@ from pathlib import Path
 import pytest
 
 from oldtidskort import paths
-from oldtidskort.paths import ROOT_ENV_VAR, find_project_root, project_paths
+from oldtidskort.paths import (
+    ROOT_ENV_VAR,
+    ProjectRootNotFoundError,
+    find_project_root,
+    project_paths,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,6 +44,14 @@ def test_ignores_other_projects_on_the_way_up(tmp_path, monkeypatch):
 def test_falls_back_to_source_checkout(tmp_path, monkeypatch):
     monkeypatch.delenv(ROOT_ENV_VAR, raising=False)
     assert find_project_root(tmp_path) == REPO_ROOT
+
+
+def test_fails_clearly_outside_a_checkout(tmp_path, monkeypatch):
+    # A non-editable install: the package lives in site-packages, not a checkout.
+    monkeypatch.delenv(ROOT_ENV_VAR, raising=False)
+    monkeypatch.setattr(paths, "_PACKAGE_ROOT", tmp_path / "lib" / "python3.13")
+    with pytest.raises(ProjectRootNotFoundError, match=ROOT_ENV_VAR):
+        find_project_root(tmp_path)
 
 
 def test_uses_cwd_by_default(tmp_path, monkeypatch):

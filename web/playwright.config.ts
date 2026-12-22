@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
+// A dedicated port (not Vite's default 4173) so a running `make preview` of an
+// older build is never mistaken for the server under test.
+const PORT = 4317;
 
 // The smoke test runs against the production build (`vite preview`). Map data
 // comes from the committed fixture via route interception (see e2e/helpers.ts),
@@ -27,9 +29,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `npm run build && npm run preview -- --port ${PORT} --strictPort`,
+    // --bypass-lock: allow this preview to run next to a developer's `make preview`.
+    command: `npm run build && npm run preview -- --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}/`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 });

@@ -6,6 +6,9 @@ The project root is resolved in this order:
 2. Walking up from the current working directory to the first directory with a
    ``pyproject.toml`` whose ``[project].name`` is ``"oldtidskort"``.
 3. The source checkout this module lives in (``src/oldtidskort/paths.py``).
+   This only works for an editable install (``uv sync``); a regular install
+   lives in ``site-packages``, so outside a checkout the lookup fails with
+   :class:`ProjectRootNotFoundError` instead of guessing a wrong root.
 
 The module-level constants are resolved once at import time. Code that must
 honour a root changed at runtime (for example the CLI under test) should call
@@ -24,6 +27,10 @@ from pathlib import Path
 ROOT_ENV_VAR = "OLDTIDSKORT_ROOT"
 PROJECT_NAME = "oldtidskort"
 _PACKAGE_ROOT = Path(__file__).resolve().parents[2]
+
+
+class ProjectRootNotFoundError(RuntimeError):
+    """Raised when no oldtidskort checkout can be found."""
 
 
 def _is_project_root(directory: Path) -> bool:
@@ -47,7 +54,12 @@ def find_project_root(start: Path | None = None) -> Path:
     for directory in (current, *current.parents):
         if _is_project_root(directory):
             return directory
-    return _PACKAGE_ROOT
+    if _is_project_root(_PACKAGE_ROOT):
+        return _PACKAGE_ROOT
+    raise ProjectRootNotFoundError(
+        f"Could not find the {PROJECT_NAME} project root from {current}. "
+        f"Run inside the repository checkout or set {ROOT_ENV_VAR}."
+    )
 
 
 @dataclass(frozen=True)

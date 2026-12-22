@@ -10,16 +10,26 @@ Actions workflow `.github/workflows/deploy.yml`; treat it as the single source o
 truth for the build and publish steps and do not reproduce them by hand. It runs
 on push to `main`, every Monday at 04:00 UTC, and on manual dispatch:
 
-1. `build`: `oldtidskort build all --refresh`, `oldtidskort site data`,
-   `npm ci` + `npm run build` in `web/`, `oldtidskort site validate web/dist`,
-   then uploads `web/dist` as the Pages artifact.
-2. `deploy`: publishes with `actions/deploy-pages`, then verifies that the live
+1. `ci`: the full CI workflow (`ci.yml`, called as a reusable workflow); the
+   site is only built when it passes.
+2. `build`: `oldtidskort build map --refresh`, `oldtidskort site data`,
+   `npm ci` + `npm run build` in `web/`, `oldtidskort site validate web/dist`
+   (fails below the minimum feature counts in `site.MIN_COUNTS`), then uploads
+   `web/dist` as the Pages artifact.
+3. `deploy`: publishes with `actions/deploy-pages`, then verifies that the live
    `data/lokaliteter.json` has the same sha256 as the built file (up to ~3 min).
+
+Prerequisite: the repository's Pages source must be GitHub Actions. Check with
+`gh api repos/kasperjunge/oldtidskort/pages --jq .build_type`; it must print
+`workflow`. If it prints `legacy`, tell the user that the source must be switched
+once (`gh api -X PUT repos/kasperjunge/oldtidskort/pages -f build_type=workflow`
+or Settings > Pages > Source: GitHub Actions) and do not switch it yourself
+without their explicit approval.
 
 ## Choose the operation
 
 - **Dry-run** (the user asks to inspect, prepare, test or check a deployment):
-  run `make data-refresh site` locally. This downloads fresh public source data,
+  run `uv run oldtidskort build map --refresh && make site` locally. This downloads fresh public source data,
   builds `web/dist` and validates it, but publishes nothing. Report the counts
   and size printed by `oldtidskort site validate`, and say that nothing was
   deployed.
@@ -46,6 +56,11 @@ commit or change branches on your own.
   deployment, live verification) and report it with the relevant log lines.
 - Do not bypass failed validation, edit generated data by hand, or publish
   any other way (no manual pushes to a Pages branch).
+- `Too few features` from `site validate` means a source returned a partial
+  result; retry later instead of lowering `site.MIN_COUNTS`, unless the user
+  confirms the source really shrank.
+- A scheduled run that never starts may mean GitHub disabled the schedule after
+  60 days without repository activity: `gh workflow enable deploy.yml`.
 - If only live verification timed out, publication may still be propagating:
   check https://kasperjunge.github.io/oldtidskort/data/lokaliteter.json and the
   run's deployment status read-only before proposing another deployment.

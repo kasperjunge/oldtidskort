@@ -16,18 +16,11 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
-import httpx
-
-from ..core.http import client, request
 from ..core.models import Site, SiteType
+from ..core.overpass import fetch_overpass
 from ..core.placenames import classify
 from ..paths import PLACENAME_SUFFIXES_DIR
 from .base import register
-
-OVERPASS_URLS = (
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-)
 
 #: Only actual settlements. `isolated_dwelling` and `farm` are left out: they
 #: are unevenly mapped and would skew the density.
@@ -61,16 +54,7 @@ class Bynavne:
         target = raw_dir / f"{self.name}.json"
         if target.exists() and not refresh:
             return target
-        errors: list[str] = []
-        with client() as http:
-            for url in OVERPASS_URLS:
-                try:
-                    response = request(http, "POST", url, data={"data": QUERY})
-                    target.write_bytes(response.content)
-                    return target
-                except (RuntimeError, httpx.HTTPError) as error:
-                    errors.append(f"{url}: {error}")
-        raise RuntimeError("Overpass did not respond:\n  " + "\n  ".join(errors))
+        return fetch_overpass(QUERY, target)
 
     def parse(self, raw_path: Path) -> Iterator[Site]:
         payload = json.loads(raw_path.read_text(encoding="utf-8"))

@@ -1,6 +1,6 @@
 ## Hvad og hvorfor
 
-<!-- Beskriv kort ændringen og baggrunden. Henvis til et issue, fx "Lukker #123". -->
+<!-- Beskriv kort ændringen og baggrunden. Henvis til et issue, fx "Closes #123" (GitHub lukker kun issues med de engelske nøgleord). -->
 
 ## Type
 

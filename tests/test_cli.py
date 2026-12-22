@@ -6,8 +6,10 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from oldtidskort import cli
 from oldtidskort.cli import app
 from oldtidskort.paths import ROOT_ENV_VAR
+from oldtidskort.pipeline import BuildReport
 from oldtidskort.site import LAYERS
 
 runner = CliRunner()
@@ -49,6 +51,29 @@ def test_build_rejects_unknown_target():
     assert "unknown build target" in result.output
 
 
+def test_build_map_builds_exactly_the_map_layers(project, monkeypatch):
+    calls: list[tuple[str, bool]] = []
+
+    def fake_build(name, raw_dir, out_dir, refresh=False):
+        calls.append((name, refresh))
+        return BuildReport(source=name)
+
+    monkeypatch.setattr(cli, "build", fake_build)
+    monkeypatch.setattr(
+        cli, "_build_runestones", lambda refresh: calls.append(("runestones", refresh))
+    )
+    result = runner.invoke(app, ["build", "map", "--refresh"])
+    assert result.exit_code == 0, result.output
+    # Registry sources first: the runestone build reads their raw cache.
+    assert calls == [
+        ("fund_og_fortidsminder", True),
+        ("bynavne_osm", True),
+        ("kirker_osm", True),
+        ("runestones", True),
+    ]
+    assert {name for name, _ in calls} == set(LAYERS.values())
+
+
 def test_site_data_writes_default_web_data_file(project):
     result = runner.invoke(app, ["site", "data"])
     assert result.exit_code == 0, result.output
@@ -81,11 +106,15 @@ def test_site_validate_round_trip(project):
     dist = project / "web" / "dist"
     written = runner.invoke(app, ["site", "data", "--out", str(dist / "data" / "lokaliteter.json")])
     assert written.exit_code == 0, written.output
-    (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    (dist / "index.html").write_text("<!doctype html><h1>Oldtidskort</h1>", encoding="utf-8")
 
-    result = runner.invoke(app, ["site", "validate"])
+    result = runner.invoke(app, ["site", "validate", "--no-min-counts"])
     assert result.exit_code == 0, result.output
     assert "Validated: 4 features" in result.output
+
+    strict = runner.invoke(app, ["site", "validate"])
+    assert strict.exit_code == 1
+    assert "Too few features" in strict.output
 
 
 def test_site_validate_fails_on_incomplete_site(tmp_path):

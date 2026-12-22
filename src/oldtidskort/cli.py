@@ -12,7 +12,8 @@ from .core.http import client
 from .core.wfs import capabilities
 from .paths import project_paths
 from .pipeline import RUNESTONES, build, build_all, build_runestones, build_targets
-from .site import MissingInputError, SiteValidationError, build_site_data, layer_paths
+from .site import LAYERS as SITE_LAYERS
+from .site import MIN_COUNTS, MissingInputError, SiteValidationError, build_site_data, layer_paths
 from .site import validate_site as validate_site_dir
 from .sources import REGISTRY
 
@@ -25,6 +26,8 @@ site_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(site_app, name="site")
+#: Build target for exactly the processed layers the web map reads.
+MAP = "map"
 # soft_wrap: never break paths and commands in messages across lines.
 console = Console(soft_wrap=True)
 
@@ -48,8 +51,8 @@ def build_command(
     name: Annotated[
         str,
         typer.Argument(
-            help="A source from 'oldtidskort sources', 'runestones', or 'all' for every "
-            "map layer plus the combined dataset.",
+            help="A source from 'oldtidskort sources', 'runestones', 'map' for exactly the "
+            "layers the web map uses, or 'all' for every source plus the combined dataset.",
         ),
     ],
     refresh: Annotated[
@@ -68,11 +71,20 @@ def build_command(
         _print_paths(combined)
         _build_runestones(refresh)
         return
+    if name == MAP:
+        # Only the layers in lokaliteter.json; registry sources first, as for 'all'.
+        for source in dict.fromkeys(SITE_LAYERS.values()):
+            if source != RUNESTONES:
+                report = build(source, paths.raw_dir, paths.processed_dir, refresh=refresh)
+                console.print(report.summary())
+                _print_paths(report.paths)
+        _build_runestones(refresh)
+        return
     if name == RUNESTONES:
         _build_runestones(refresh)
         return
     if name not in REGISTRY:
-        targets = ", ".join([*build_targets(), "all"])
+        targets = ", ".join([*build_targets(), MAP, "all"])
         raise typer.BadParameter(f"unknown build target: {name}. Choose one of: {targets}.")
     report = build(name, paths.raw_dir, paths.processed_dir, refresh=refresh)
     console.print(report.summary())
@@ -120,11 +132,19 @@ def site_validate_command(
         Path | None,
         typer.Argument(help="Built site directory. Default: web/dist.", file_okay=False),
     ] = None,
+    min_counts: Annotated[
+        bool,
+        typer.Option(
+            "--min-counts/--no-min-counts",
+            help="Require the minimum feature count per site type (see site.MIN_COUNTS). "
+            "Turn off only for test data.",
+        ),
+    ] = True,
 ) -> None:
     """Check that a built site has index.html and complete map data."""
     target = dist_dir or project_paths().site_dist_dir
     try:
-        summary = validate_site_dir(target)
+        summary = validate_site_dir(target, MIN_COUNTS if min_counts else None)
     except SiteValidationError as error:
         console.print(f"[red]Invalid site in {target}: {error}[/red]")
         raise typer.Exit(1) from error

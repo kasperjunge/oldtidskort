@@ -4,12 +4,16 @@ on:
   pull_request:
   push:
     branches: [main]
+  # deploy.yml calls this workflow and only deploys when it passes.
+  workflow_call:
 
 permissions:
   contents: read
 
+# github.workflow is the caller's name when deploy.yml calls this workflow, so
+# the CI run inside a deploy never cancels (or is cancelled by) a plain CI run.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -19,12 +23,13 @@ jobs:
   python:
     name: Python
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v10
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: true
@@ -47,6 +52,7 @@ jobs:
   web:
     name: Web
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web

@@ -1,8 +1,11 @@
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./app.css";
-import { mount } from "svelte";
+import { hydrate, mount } from "svelte";
 import App from "./App.svelte";
 
-const app = mount(App, { target: document.body, anchor: document.body.firstChild ?? undefined });
+// The production build prerenders the app into index.html (see vite.config.ts);
+// the dev server serves an empty body.
+const target = document.body;
+const app = target.querySelector("main") ? hydrate(App, { target }) : mount(App, { target });
 
 export default app;

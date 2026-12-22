@@ -140,3 +140,17 @@ test("shows an error when the data cannot be loaded", async ({ page }) => {
   await expect(page.locator("#error")).toContainText("Kortdata kunne ikke indlæses");
   await expect(page.locator("#loading")).toHaveCount(0);
 });
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("serves the prerendered panel text and links", async ({ page }) => {
+    await page.goto("./");
+    await expect(page.locator("h1")).toHaveText(/Oldtiden\s*i landskabet/);
+    await expect(page.getByText("Udforsk sporene i landskabet.")).toBeVisible();
+    await expect(page.locator("#tab-gravhoeje")).toHaveText(/Gravhøje/);
+    await expect(
+      page.locator('a[href*="github.com/kasperjunge/oldtidskort"]').first(),
+    ).toBeAttached();
+  });
+});

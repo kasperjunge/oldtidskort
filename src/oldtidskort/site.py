@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,16 @@ DATA_FORMAT = "oldtidskort-v2"
 SITE_DATA_PATH = Path("data") / "lokaliteter.json"
 #: Site types the published map must contain at least one feature of.
 REQUIRED_KINDS = ("gravhoej", "runesten", "bynavn", "kirke")
+#: Minimum feature count per site type for a deployable site: about 80% of the
+#: counts in December 2026 (96,791 / 308 / 8,644 / 3,017). The weekly deploy is
+#: unattended, so a partial upstream answer must fail here instead of going
+#: live. Raise these when the sources grow; lower them only on purpose.
+MIN_COUNTS: dict[str, int] = {
+    "gravhoej": 77_000,
+    "runesten": 240,
+    "bynavn": 6_900,
+    "kirke": 2_400,
+}
 #: Map layer file in `data/processed/` -> the build command that produces it.
 LAYERS: dict[str, str] = {
     "fund_og_fortidsminder.geojson": "fund_og_fortidsminder",
@@ -118,10 +129,19 @@ class SiteSummary:
         return f"{self.total:,} features ({kinds}); {self.size_bytes / 1_000_000:.1f} MB"
 
 
-def validate_site(dist_dir: Path) -> SiteSummary:
-    """Check that `dist_dir` is a deployable site. Raises `SiteValidationError`."""
-    if not (dist_dir / "index.html").is_file():
-        raise SiteValidationError(f"{dist_dir / 'index.html'} is missing")
+def validate_site(dist_dir: Path, min_counts: Mapping[str, int] | None = None) -> SiteSummary:
+    """Check that `dist_dir` is a deployable site. Raises `SiteValidationError`.
+
+    Every type in `REQUIRED_KINDS` needs at least one feature; with
+    `min_counts` (normally `MIN_COUNTS`) each listed type needs at least that many.
+    """
+    index = dist_dir / "index.html"
+    if not index.is_file():
+        raise SiteValidationError(f"{index} is missing")
+    # The build prerenders the app (web/vite.config.ts) so the page has content
+    # without JavaScript; an index.html without the heading lost that step.
+    if "<h1" not in index.read_text(encoding="utf-8"):
+        raise SiteValidationError(f"{index} has no prerendered <h1> (page is empty without JS)")
     data_file = dist_dir / SITE_DATA_PATH
     if not data_file.is_file():
         raise SiteValidationError(f"{data_file} is missing (run 'oldtidskort site data' first)")
@@ -135,4 +155,13 @@ def validate_site(dist_dir: Path) -> SiteSummary:
     missing = [kind for kind in REQUIRED_KINDS if counts[kind] == 0]
     if missing:
         raise SiteValidationError(f"No features of type: {', '.join(missing)}")
+    too_few = [
+        f"{kind}: {counts[kind]:,} < {minimum:,}"
+        for kind, minimum in (min_counts or {}).items()
+        if counts[kind] < minimum
+    ]
+    if too_few:
+        raise SiteValidationError(
+            "Too few features (incomplete source data?): " + "; ".join(too_few)
+        )
     return SiteSummary(data_file=data_file, counts=counts, size_bytes=data_file.stat().st_size)

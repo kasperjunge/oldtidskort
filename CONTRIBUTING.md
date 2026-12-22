@@ -16,8 +16,8 @@ datakvalitet, tilgængelighed og kortoplevelsen er værdifulde.
 
 ## Sådan laver du et pull request
 
-1. Fork repoet (eller opret en branch, hvis du har skriveadgang), og lav en
-   branch fra `main`, fx `fix/runesten-koordinat` eller `feat/kirke-filter`.
+1. Fork repoet, hvis du ikke har skriveadgang, og opret en branch fra `main`,
+   fx `fix/runesten-koordinat` eller `feat/kirke-filter`.
 2. Sæt projektet op og hent data — se [docs/udvikling.md](docs/udvikling.md):
 
    ```bash

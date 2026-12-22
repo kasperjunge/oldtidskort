@@ -133,5 +133,7 @@ export function addSiteLayers(map: MapLibreMap): void {
 export function setLayerData(map: MapLibreMap, key: LayerKey, features: SiteFeature[]): void {
   const source = map.getSource<GeoJSONSource>(key);
   // MapLibre only reads the features; the cast avoids copying 100k objects.
-  source?.setData({ type: "FeatureCollection", features } as unknown as GeoJSON.FeatureCollection);
+  source?.setData({ type: "FeatureCollection", features } as unknown as Parameters<
+    GeoJSONSource["setData"]
+  >[0]);
 }

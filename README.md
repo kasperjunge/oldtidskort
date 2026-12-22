@@ -31,8 +31,8 @@ Den nemmeste vej er den offentlige udgave på GitHub Pages:
 
 ## Kør projektet lokalt
 
-Du skal bruge [uv](https://docs.astral.sh/uv/), Node.js 22 eller nyere (se
-`web/.nvmrc`) og `make`.
+Du skal bruge [uv](https://docs.astral.sh/uv/), Node.js 22.12 eller nyere (22 LTS
+eller 24 LTS; se `web/.nvmrc`) og `make`.
 
 ```bash
 git clone https://github.com/kasperjunge/oldtidskort.git
@@ -69,7 +69,7 @@ web/                      kortet: Svelte 5 + Vite + TypeScript + MapLibre
   public/                 statiske filer (delebillede, robots.txt, sitemap.xml)
   e2e/                    Playwright-røgtest med fast testdata
 data/
-  curated/                håndkuraterede datasæt (committed)
+  curated/                håndkuraterede datasæt (committet)
   derived/                genererede snapshots, der committes (rediger ikke)
 docs/                     arkitektur, udvikling, kilder, datamodel og research
 tests/                    Python-tests med faste testdata
@@ -79,9 +79,9 @@ Makefile                  alle udviklingskommandoer
 
 Pipelinen gemmer GeoJSON til kortbrug og Parquet til analyse i
 `data/processed/`. Rå og behandlede data (`data/raw/`, `data/interim/`,
-`data/processed/`) bliver ikke committed. `data/curated/` indeholder de
+`data/processed/`) bliver ikke committet. `data/curated/` indeholder de
 håndkuraterede datasæt, der er en del af kildekoden — i dag bynavnenes
-endelsesklassifikation. `data/derived/runestones/` er et committed, genereret
+endelsesklassifikation. `data/derived/runestones/` er et committet, genereret
 snapshot af runestensresearchen; det redigeres aldrig i hånden.
 
 Se [docs/arkitektur.md](docs/arkitektur.md) for dataflowet fra kilde til kort.
@@ -99,7 +99,7 @@ Vil du se præcis det, der bliver udgivet, kan du bygge det lokalt:
 
 ```bash
 make site      # kortdata + Vite-build + validering af web/dist
-make preview   # server web/dist lokalt
+make preview   # servér web/dist lokalt
 ```
 
 ## Daterede bynavne

@@ -8,7 +8,7 @@ tester det og udvider det med nye datakilder og kortlag. Se
 
 - [uv](https://docs.astral.sh/uv/) — styrer Python (3.11 eller nyere) og
   Python-afhængighederne.
-- Node.js 22 eller nyere og npm. Versionen er fastlagt i `web/.nvmrc`
+- Node.js 22.12 eller nyere (22 LTS eller 24 LTS) og npm. Versionen er fastlagt i `web/.nvmrc`
   (`nvm use` i `web/` vælger den).
 - `make`.
 
@@ -39,7 +39,7 @@ har du bygget nye data, så kør `make site-data` og genindlæs siden.
 | `make site` | Skriver kortdata, bygger sitet til `web/dist/` og validerer det. |
 | `make preview` | Serverer det byggede `web/dist/` lokalt med `vite preview`. |
 | `make lint` | `ruff check`, `ruff format --check`, `svelte-check` og `prettier --check`. |
-| `make format` | Formaterer Python og web-kode og retter sikre lint-fejl. |
+| `make format` | Formaterer Python- og webkode og retter sikre lint-fejl. |
 | `make typecheck` | `mypy src`. |
 | `make test` | `pytest` og `vitest`. |
 | `make e2e` | Playwright-røgtesten mod et produktionsbuild. |
@@ -54,11 +54,12 @@ niveau.
 | --- | --- |
 | `oldtidskort sources` | Lister datakilderne med licens og kilde-URL samt research-målet `runestones`. |
 | `oldtidskort build <navn>` | Bygger én kilde fra `oldtidskort sources` til `data/processed/<navn>.geojson` og `.parquet`. |
-| `oldtidskort build runestones` | Bygger runestensresearchen: `data/derived/runestones/*.csv` og `data/processed/runesten_lokationer.geojson`. Henter rådata fra Fund og Fortidsminder, hvis den mangler. |
+| `oldtidskort build runestones` | Bygger runestensresearchen: `data/derived/runestones/*.csv` og `data/processed/runesten_lokationer.geojson`. Henter rådatafilen fra Fund og Fortidsminder, hvis den mangler. |
+| `oldtidskort build map` | Bygger præcis de fire lag, kortet viser (`fund_og_fortidsminder`, `bynavne_osm`, `kirker_osm` og til sidst `runestones`). Deploy-workflowet bruger `build map --refresh`. |
 | `oldtidskort build all` | Bygger alle kilder, det samlede `alle_lokaliteter` og til sidst runestensresearchen. |
 | `oldtidskort build … --refresh` | Henter kildedata på ny i stedet for at bruge cachen i `data/raw/`. |
 | `oldtidskort site data [--out STI]` | Skriver det kompakte `lokaliteter.json` (standard: `web/public/data/lokaliteter.json`). Fejler med besked om, hvilken `build`-kommando der mangler. |
-| `oldtidskort site validate [MAPPE]` | Tjekker et bygget site (standard: `web/dist`): `index.html`, dataformat og mindst ét punkt af hver type. Udskriver antal og filstørrelse. |
+| `oldtidskort site validate [MAPPE]` | Tjekker et bygget site (standard: `web/dist`): `index.html` med prerenderet indhold, dataformat og et minimumsantal punkter af hver type (`MIN_COUNTS` i `site.py`, ca. 80 % af det nuværende antal; `--no-min-counts` kræver kun ét punkt af hver type). Udskriver antal og filstørrelse. |
 | `oldtidskort inspect [kilde]` | Viser, hvilke WFS-lag en kilde faktisk tilbyder (fejlsøgning). |
 
 Bemærk, at `oldtidskort build runestones --refresh` alene genhenter Wikidata og
@@ -96,7 +97,8 @@ udfoldning af rækker, tekster i detaljepanelet og filtrene.
 make e2e
 ```
 
-Testen bygger sitet og kører det med `vite preview` på port 4173. Den kræver
+Testen bygger sitet og kører det med `vite preview` på port 4317 (ikke Vites
+standardport 4173, så en kørende `make preview` aldrig bliver testet ved en fejl). Den kræver
 **ikke** rigtige data: `web/e2e/helpers.ts` opsnapper forespørgslen efter
 `data/lokaliteter.json` og svarer med det faste testdatasæt
 `web/e2e/fixtures/lokaliteter.json` (et par rækker af hver type). Kortfliser
@@ -147,7 +149,7 @@ stabilt id (se “Kildekrav” i [kilder.md](kilder.md)).
 
 ## Tilføj et kortlag eller en fane i web-appen
 
-Lagene er beskrevet data-drevet, men et nyt lag berører flere filer:
+Lagene er beskrevet datadrevet, men et nyt lag berører flere filer:
 
 1. `web/src/lib/data/types.ts` — tilføj den nye `SiteType` og eventuelle
    kildefelter i `SiteDetails`.
@@ -178,11 +180,29 @@ GitHub Actions bygger og udgiver sitet (`.github/workflows/deploy.yml`):
 - manuelt: fanen **Actions** → **Deploy** → **Run workflow** — eller
   `gh workflow run deploy.yml`.
 
-Workflowet kører `oldtidskort build all --refresh`, `oldtidskort site data`,
-`npm run build` og `oldtidskort site validate web/dist`, udgiver `web/dist`
-med `actions/deploy-pages` og verificerer, at den offentlige datafil har samme
-SHA-256 som den byggede. Repoets Pages-indstilling skal stå på kilden
-**GitHub Actions**.
+Workflowet kører først hele CI (`ci.yml` som genbrugeligt workflow) og
+fortsætter kun, hvis den består. Derefter kører det `oldtidskort build map
+--refresh`, `oldtidskort site data`, `npm run build` og `oldtidskort site
+validate web/dist`, udgiver `web/dist` med `actions/deploy-pages` og
+verificerer, at den offentlige datafil har samme SHA-256 som den byggede.
+`site validate` afviser data med færre punkter end minimumsantallene i
+`site.py` (`MIN_COUNTS`), så et ufuldstændigt svar fra en kilde ikke bliver
+udgivet automatisk.
+
+**Forudsætning:** Repoets Pages-indstilling skal stå på kilden **GitHub
+Actions** (Settings → Pages → Source). Med den gamle kilde, grenen `gh-pages`,
+kan workflowet ikke udgive. Tjek og skift én gang med:
+
+```bash
+gh api repos/kasperjunge/oldtidskort/pages --jq .build_type   # skal give "workflow"
+gh api -X PUT repos/kasperjunge/oldtidskort/pages -f build_type=workflow
+```
+
+Grenen `gh-pages` kan slettes, når det første deploy via Actions er gået
+igennem.
+
+GitHub slår den ugentlige kørsel fra, hvis repoet har været uden aktivitet i
+60 dage. Slå den til igen med `gh workflow enable deploy.yml`.
 
 `make site && make preview` giver lokalt det samme site, som workflowet
 udgiver (blot med din lokale datacache).
@@ -202,15 +222,15 @@ tilbyder. Se [kilder.md](kilder.md) for kendte faldgruber. Pipelinen
 overskriver ikke eksisterende output, hvis en kilde ikke giver nogen gyldige
 punkter.
 
-**Forkert Node-version:** `npm ci` eller Vite fejler på Node under 22. Brug
+**Forkert Node-version:** `npm ci` eller Vite fejler på Node under 22.12. Brug
 `nvm use` i `web/`.
 
 **Playwright finder ingen browser:** kør `cd web && npx playwright install
 chromium` (i CI med `--with-deps`).
 
-**Port 4173 er optaget under `make e2e`:** lokalt genbruger Playwright en
-kørende server på porten; stop en gammel `vite preview`, hvis den viser et
-forældet build.
+**Port 4317 er optaget under `make e2e`:** Playwright starter altid sin egen
+server på porten og genbruger ikke en kørende. Stop den proces, der bruger
+porten (fx en hængende tidligere testkørsel).
 
 **`site validate` fejler med `No features of type: …`:** et af kortlagene er
 tomt. Byg det pågældende lag på ny og tjek kildens output i `data/processed/`.

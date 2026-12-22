@@ -71,7 +71,7 @@ researchhypoteser, ikke færdige faglige konklusioner.
 
 ## Reproduktion og opdatering
 
-Mappen er et committed snapshot, så ændringer i datasættet kan reviewes som
+Mappen er et committet snapshot, så ændringer i datasættet kan reviewes som
 diff i et pull request. Generér det på ny med:
 
 ```bash
@@ -80,9 +80,10 @@ uv run oldtidskort build runestones --refresh  # henter Wikidata og Runor på ny
 ```
 
 Kommandoen henter Wikidata (SPARQL) og Samnordisk runtextdatabases Runor-API
-og læser Fund og Fortidsminders rådata fra `data/raw/` (den hentes, hvis den
-mangler, men genhentes kun af `oldtidskort build fund_og_fortidsminder
---refresh` eller `oldtidskort build all --refresh`). Ud over CSV-filerne her
+og læser Fund og Fortidsminders rådatafil fra `data/raw/` (den hentes, hvis
+den mangler, men genhentes kun af `oldtidskort build fund_og_fortidsminder
+--refresh`, `oldtidskort build map --refresh` eller `oldtidskort build all
+--refresh`). Ud over CSV-filerne her
 skrives kortlaget `data/processed/runesten_lokationer.geojson`, som kortet
 viser. `oldtidskort build all` (`make data`) kører den som sidste trin.
 

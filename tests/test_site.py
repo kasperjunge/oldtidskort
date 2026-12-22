@@ -145,7 +145,7 @@ def test_layer_order_is_unchanged(tmp_path):
 def _site(tmp_path: Path, kinds: tuple[str, ...], *, fmt: str = DATA_FORMAT) -> Path:
     dist = tmp_path / "dist"
     (dist / "data").mkdir(parents=True)
-    (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    (dist / "index.html").write_text("<!doctype html><h1>Oldtidskort</h1>", encoding="utf-8")
     rows = [[10, 56, f"id{i}", kind] for i, kind in enumerate(kinds)]
     payload = {"format": fmt, "features": rows}
     (dist / "data" / "lokaliteter.json").write_text(json.dumps(payload), encoding="utf-8")
@@ -184,4 +184,18 @@ def test_validate_site_fails_without_data(tmp_path):
     dist = _site(tmp_path, ("gravhoej",))
     (dist / "data" / "lokaliteter.json").unlink()
     with pytest.raises(SiteValidationError, match=r"lokaliteter\.json"):
+        validate_site(dist)
+
+
+def test_validate_site_enforces_minimum_counts(tmp_path):
+    dist = _site(tmp_path, ("gravhoej", "gravhoej", "runesten", "bynavn", "kirke"))
+    assert validate_site(dist, {"gravhoej": 2}).total == 5
+    with pytest.raises(SiteValidationError, match=r"gravhoej: 2 < 3"):
+        validate_site(dist, {"gravhoej": 3, "kirke": 1})
+
+
+def test_validate_site_fails_without_prerendered_content(tmp_path):
+    dist = _site(tmp_path, ("gravhoej", "runesten", "bynavn", "kirke"))
+    (dist / "index.html").write_text("<!doctype html><body></body>", encoding="utf-8")
+    with pytest.raises(SiteValidationError, match="prerendered"):
         validate_site(dist)

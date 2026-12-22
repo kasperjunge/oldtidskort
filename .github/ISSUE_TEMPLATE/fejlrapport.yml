@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Tak for at melde fejlen! Er det et punkt på kortet, der har forkerte oplysninger, så brug hellere skabelonen **Datafejl**.
+        Tak, fordi du melder fejlen! Er det et punkt på kortet, der har forkerte oplysninger, så brug hellere skabelonen **Datafejl**.
   - type: dropdown
     id: omraade
     attributes:

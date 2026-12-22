@@ -52,19 +52,20 @@
       try {
         const data = await sites;
         addSiteLayers(instance);
-        for (const key of LAYER_KEYS) {
-          for (const layerId of LAYERS[key].mapLayers) {
-            instance.on("click", layerId, (event) => {
-              const feature = event.features?.[0];
-              if (feature) app.detail = feature.properties as DescribableProperties;
-            });
-            instance.on("mouseenter", layerId, () => {
-              instance.getCanvas().style.cursor = "pointer";
-            });
-            instance.on("mouseleave", layerId, () => {
-              instance.getCanvas().style.cursor = "";
-            });
-          }
+        const siteLayers = LAYER_KEYS.flatMap((key) => LAYERS[key].mapLayers);
+        // One click handler for all site layers: the topmost rendered feature
+        // wins, so overlapping sites open the one drawn on top.
+        instance.on("click", (event) => {
+          const [feature] = instance.queryRenderedFeatures(event.point, { layers: siteLayers });
+          if (feature) app.detail = feature.properties as DescribableProperties;
+        });
+        for (const layerId of siteLayers) {
+          instance.on("mouseenter", layerId, () => {
+            instance.getCanvas().style.cursor = "pointer";
+          });
+          instance.on("mouseleave", layerId, () => {
+            instance.getCanvas().style.cursor = "";
+          });
         }
         app.features = data.features;
         app.bounds = viewport(instance);

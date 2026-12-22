@@ -31,11 +31,12 @@ export async function useFixtureData(page: Page): Promise<void> {
   );
 }
 
-/** Collects console errors and uncaught exceptions. */
+/** Collects console errors, hydration warnings and uncaught exceptions. */
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    const hydration = message.type() === "warning" && /hydrat/i.test(message.text());
+    if (message.type() === "error" || hydration) errors.push(message.text());
   });
   page.on("pageerror", (error) => errors.push(error.message));
   return errors;

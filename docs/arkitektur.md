@@ -62,13 +62,15 @@ Trin for trin:
    Runor og Fund og Fortidsminders rå fil til de relationelle CSV-tabeller i
    `data/derived/runestones/` og kortlaget
    `data/processed/runesten_lokationer.geojson`. Den kræver derfor, at
-   rådata fra `fund_og_fortidsminder` findes (hentes, hvis den mangler), og
+   rådatafilen fra `fund_og_fortidsminder` findes (den hentes, hvis den mangler), og
    `build all` kører den til sidst.
 5. **Kortdata** — `oldtidskort site data` (`site.py`) læser de fire kortlag og
    skriver én kompakt fil, `web/public/data/lokaliteter.json`.
 6. **Web-app** — Vite bygger `web/` til `web/dist/`. Alt i `web/public/`
    (inklusive datafilen) kopieres uændret med, og appen henter data fra den
-   relative sti `./data/lokaliteter.json`.
+   relative sti `./data/lokaliteter.json`. Byggetrinnet prerenderer appen ind
+   i `index.html` (`web/vite.config.ts`), så overskrift, tekst og links findes
+   uden JavaScript; `src/main.ts` hydrerer markuppen i browseren.
 7. **Deploy** — GitHub Actions validerer `web/dist` med
    `oldtidskort site validate` og udgiver mappen på GitHub Pages.
 
@@ -129,7 +131,7 @@ feature-niveau.
 
 ## Hvor data ligger
 
-| Mappe | Indhold | Committed? |
+| Mappe | Indhold | Committet? |
 | --- | --- | --- |
 | `data/curated/` | Håndkuraterede datasæt, der rettes af mennesker og reviewes i pull requests. I dag `placename_suffixes/`. | Ja |
 | `data/derived/runestones/` | Genereret snapshot af runestensresearchen fra `oldtidskort build runestones`. Committes, så ændringer kan reviewes som diff — men redigeres aldrig i hånden. | Ja |
@@ -143,14 +145,17 @@ feature-niveau.
 
 Alle stier beregnes ét sted, i `src/oldtidskort/paths.py`. Projektroden er
 `OLDTIDSKORT_ROOT`, hvis variablen er sat, ellers den nærmeste mappe opad fra
-den aktuelle arbejdsmappe med en `pyproject.toml` for projektet `oldtidskort`.
+den aktuelle arbejdsmappe med en `pyproject.toml` for projektet `oldtidskort`,
+og til sidst den checkout, pakken er installeret fra (kun ved en redigerbar
+installation som `uv sync`). Findes ingen af dem, fejler kommandoerne med en
+besked om at køre i repoet eller sætte `OLDTIDSKORT_ROOT`.
 
 ## Web-appen
 
 ```text
 web/
   index.html              SEO-, Open Graph- og JSON-LD-metadata
-  src/main.ts             starter appen
+  src/main.ts             starter (hydrerer) appen
   src/App.svelte          layout: faner, lagpaneler, kort, detaljepanel
   src/app.css             al styling
   src/lib/data/           datakontrakt, udfoldning, indlæsning, tekster
@@ -169,11 +174,13 @@ MapLibre. Panorering opdaterer kun tællerne.
 ## Deploy
 
 `.github/workflows/deploy.yml` kører ved push til `main`, hver mandag kl. 04:00
-UTC og manuelt (`workflow_dispatch`). Byggejobbet henter alle kilder på ny
-(`oldtidskort build all --refresh`), skriver kortdata, bygger web-appen,
-validerer `web/dist` og uploader den som Pages-artefakt. Deployjobbet udgiver
+UTC og manuelt (`workflow_dispatch`). Først kører hele CI som genbrugeligt
+workflow. Byggejobbet henter derefter kortets fire lag på ny (`oldtidskort
+build map --refresh`), skriver kortdata, bygger web-appen, validerer `web/dist`
+(inklusive minimumsantal punkter pr. type) og uploader den som Pages-artefakt. Deployjobbet udgiver
 med `actions/deploy-pages` og sammenligner til sidst SHA-256 af den offentlige
 `data/lokaliteter.json` med den byggede.
 
 `.github/workflows/ci.yml` kører lint, typetjek og tests for både Python og web
-samt Playwright-røgtesten på pull requests og push til `main`.
+samt Playwright-røgtesten på pull requests og push til `main`, og deploy-workflowet
+kalder den før hvert deploy.
