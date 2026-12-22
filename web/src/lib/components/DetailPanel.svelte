@@ -8,12 +8,12 @@
 </script>
 
 {#if view}
-  <article id="detail" class="detail">
+  <article id="detail" class="detail" aria-labelledby="detail-title">
     <button
       type="button"
       id="detail-close"
       aria-label="Luk detaljer"
-      onclick={() => (app.detail = null)}
+      onclick={() => app.closeDetail()}
     >
       ×
     </button>

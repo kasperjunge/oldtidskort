@@ -1,7 +1,7 @@
 # Udvikling
 
 Denne guide beskriver, hvordan du sætter projektet op, kører det lokalt,
-tester det og udvider det med nye datakilder og kortlag. Se
+tester det og udvider det med nye datakilder. Se
 [arkitektur.md](arkitektur.md) for overblikket over dataflowet.
 
 ## Krav
@@ -16,7 +16,7 @@ tester det og udvider det med nye datakilder og kortlag. Se
 
 ```bash
 make setup   # uv sync --extra dev, npm ci i web/ og pre-commit-hooks
-make data    # hent kilder og byg alle kortlag i data/processed/
+make data    # hent kilder og byg alle datasæt i data/processed/
 make dev     # skriv web/public/data/lokaliteter.json og start Vite
 ```
 
@@ -32,7 +32,7 @@ har du bygget nye data, så kør `make site-data` og genindlæs siden.
 | Mål | Hvad det gør |
 | --- | --- |
 | `make setup` | Installerer Python-afhængigheder med dev-ekstraer, web-afhængigheder (`npm ci`) og pre-commit-hooks. |
-| `make data` | `uv run oldtidskort build all` — bygger alle kortlag og det samlede datasæt med cache. |
+| `make data` | `uv run oldtidskort build all` — bygger alle kilder og det samlede datasæt med cache. |
 | `make data-refresh` | Som `make data`, men henter alle kilder på ny. |
 | `make site-data` | `uv run oldtidskort site data` — skriver `web/public/data/lokaliteter.json`. |
 | `make dev` | Skriver kortdata og starter Vite-udviklingsserveren. |
@@ -55,7 +55,7 @@ niveau.
 | `oldtidskort sources` | Lister datakilderne med licens og kilde-URL samt research-målet `runestones`. |
 | `oldtidskort build <navn>` | Bygger én kilde fra `oldtidskort sources` til `data/processed/<navn>.geojson` og `.parquet`. |
 | `oldtidskort build runestones` | Bygger runestensresearchen: `data/derived/runestones/*.csv` og `data/processed/runesten_lokationer.geojson`. Henter rådatafilen fra Fund og Fortidsminder, hvis den mangler. |
-| `oldtidskort build map` | Bygger præcis de fire lag, kortet viser (`fund_og_fortidsminder`, `bynavne_osm`, `kirker_osm` og til sidst `runestones`). Deploy-workflowet bruger `build map --refresh`. |
+| `oldtidskort build map` | Bygger præcis det, kortet viser (i dag kun `fund_og_fortidsminder`). Deploy-workflowet bruger `build map --refresh`. |
 | `oldtidskort build all` | Bygger alle kilder, det samlede `alle_lokaliteter` og til sidst runestensresearchen. |
 | `oldtidskort build … --refresh` | Henter kildedata på ny i stedet for at bruge cachen i `data/raw/`. |
 | `oldtidskort site data [--out STI]` | Skriver det kompakte `lokaliteter.json` (standard: `web/public/data/lokaliteter.json`). Fejler med besked om, hvilken `build`-kommando der mangler. |
@@ -140,33 +140,32 @@ uvx pre-commit run --all-files
    parsertests i `tests/test_sources.py`. Testene må ikke kræve netværk.
 6. **Dokumentation.** Beskriv kilden, adgang, licens og faldgruber i
    [kilder.md](kilder.md).
-7. **På kortet?** Skal kilden vises på kortet, så tilføj dens GeoJSON-fil og
-   build-kommando i `LAYERS` i `src/oldtidskort/site.py`, overvej
-   `REQUIRED_KINDS`, og følg afsnittet nedenfor.
+7. **På kortet?** Kortet viser i dag kun gravhøje, bevidst for at holde det
+   enkelt. Et nyt kortlag er en produktbeslutning — åbn et issue først. Skal
+   det med, så tilføj filen og build-kommandoen i `LAYERS` i
+   `src/oldtidskort/site.py`, opdatér `REQUIRED_KINDS`/`MIN_COUNTS`, og udvid
+   web-appen (se nedenfor).
 
 Før en kilde publiceres: afklar licens, kreditering, opdateringskadence og et
 stabilt id (se “Kildekrav” i [kilder.md](kilder.md)).
 
-## Tilføj et kortlag eller en fane i web-appen
+## Ændr web-appen
 
-Lagene er beskrevet datadrevet, men et nyt lag berører flere filer:
+Web-appen viser ét lag (gravhøje) og er bygget op sådan:
 
-1. `web/src/lib/data/types.ts` — tilføj den nye `SiteType` og eventuelle
-   kildefelter i `SiteDetails`.
-2. `web/src/lib/data/constants.ts` — tilføj nøglen i `LAYER_KEYS` (faneorden),
-   en `LayerDefinition` i `LAYERS` og navnet i `TYPE_NAMES`.
-3. `web/src/lib/data/expand.ts` — løft felter, som filtre eller kortstil skal
-   bruge, op på feature-niveau (og i `SiteProperties` i `types.ts`).
-4. `web/src/lib/filters/filters.ts` — filtertype, `FilterState`,
-   `defaultFilters()`, `matchesLayerFilters()` og `groupByLayer()`.
-5. `web/src/lib/map/layers.ts` — MapLibre-lagene i `addSiteLayers()`. Lagenes
-   id'er skal stemme med `mapLayers` i `constants.ts`.
-6. `web/src/lib/components/Layers.svelte` — et `LayerPanel` med lagets filtre.
-7. `web/src/lib/data/format.ts` — rækker i detaljepanelet.
-8. `web/src/app.css` — farve til `legend-dot`, og
-   `web/src/lib/components/SourceCredits.svelte` — kreditering af kilden.
-9. Tests: rækker i `web/e2e/fixtures/lokaliteter.json`, enhedstests ved siden
-   af ændrede moduler og gerne en ny sag i `web/e2e/smoke.spec.ts`.
+1. `web/src/lib/data/` — datakontrakt (`types.ts`), udfoldning af kompakte
+   rækker (`expand.ts`; kun `gravhoej` beholdes), tekster til detaljepanelet
+   (`format.ts`) og konstanter som perioder og farver (`constants.ts`).
+2. `web/src/lib/filters/filters.ts` — rene filterfunktioner. Et nyt filter
+   kræver et felt i `MoundFilters`, `defaultFilters()` og `matchesFilters()`.
+3. `web/src/lib/state/app.svelte.ts` — al app-tilstand (filtre, valgt høj,
+   bundpanel åbent/lukket).
+4. `web/src/lib/components/` — `Panel.svelte` (sidebar / bundpanel),
+   `Filters.svelte`, `MapView.svelte`, `DetailPanel.svelte` m.fl.
+5. `web/src/lib/map/` — baggrundskort, gravhøjslaget og ringen om den valgte høj.
+6. Tests: enhedstests ved siden af ændrede moduler og `web/e2e/smoke.spec.ts`,
+   som også dækker mobillayoutet (390 × 844). Tjek ændringer i layoutet på både
+   en smal og en bred skærm.
 
 Al tekst i brugerfladen er på dansk; kode, kommentarer og identifiers er på
 engelsk.
@@ -232,5 +231,6 @@ chromium` (i CI med `--with-deps`).
 server på porten og genbruger ikke en kørende. Stop den proces, der bruger
 porten (fx en hængende tidligere testkørsel).
 
-**`site validate` fejler med `No features of type: …`:** et af kortlagene er
-tomt. Byg det pågældende lag på ny og tjek kildens output i `data/processed/`.
+**`site validate` fejler med `No features of type: gravhoej`:** gravhøjslaget
+er tomt. Byg det på ny med `uv run oldtidskort build fund_og_fortidsminder
+--refresh` og tjek outputtet i `data/processed/`.

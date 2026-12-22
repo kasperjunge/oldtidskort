@@ -1,127 +1,58 @@
-import { CONFIDENCE_RANK, LAYERS, type LayerKey } from "../data/constants";
-import type { SiteFeature, SiteProperties } from "../data/types";
-
-/** "all" or a period key. */
-export type PeriodFilter = string;
+import { PERIOD_NAMES, UNDATED_LABEL } from "../data/constants";
+import { formatNumber } from "../data/format";
+import type { Period, SiteFeature } from "../data/types";
 
 export interface MoundFilters {
-  enabled: boolean;
-  period: PeriodFilter;
+  /** "all" or a period key. */
+  period: string;
   /** "all" | "protected" | "unprotected" */
   protection: string;
 }
 
-export interface RunestoneFilters {
-  enabled: boolean;
-  period: PeriodFilter;
-  /** "all" or a runestone location role. */
-  location: string;
+export function defaultFilters(): MoundFilters {
+  return { period: "all", protection: "all" };
 }
 
-export interface PlacenameFilters {
-  enabled: boolean;
-  period: PeriodFilter;
-  /** "all" | "dated" | a suffix family. */
-  suffix: string;
-  /** "all" | "medium" | "high": minimum confidence of the dated suffix. */
-  confidence: string;
+/** Number of filters that differ from the defaults (shown on the mobile filter button). */
+export function activeFilterCount(filters: MoundFilters): number {
+  const defaults = defaultFilters();
+  return (Object.keys(defaults) as Array<keyof MoundFilters>).filter(
+    (key) => filters[key] !== defaults[key],
+  ).length;
 }
 
-export interface ChurchFilters {
-  enabled: boolean;
-  period: PeriodFilter;
+export function matchesFilters(feature: SiteFeature, filters: MoundFilters): boolean {
+  const p = feature.properties;
+  if (filters.period !== "all" && p.period !== filters.period) return false;
+  return filters.protection === "all" || p.protected === (filters.protection === "protected");
 }
 
-export interface FilterState {
-  gravhoeje: MoundFilters;
-  runesten: RunestoneFilters;
-  bynavne: PlacenameFilters;
-  kirker: ChurchFilters;
-}
-
-export function defaultFilters(): FilterState {
-  return {
-    gravhoeje: { enabled: LAYERS.gravhoeje.enabledByDefault, period: "all", protection: "all" },
-    runesten: { enabled: LAYERS.runesten.enabledByDefault, period: "all", location: "all" },
-    bynavne: {
-      enabled: LAYERS.bynavne.enabledByDefault,
-      period: "all",
-      suffix: "all",
-      confidence: "all",
-    },
-    kirker: { enabled: LAYERS.kirker.enabledByDefault, period: "all" },
-  };
-}
-
-function matchesMound(p: SiteProperties, f: MoundFilters): boolean {
-  return f.protection === "all" || p.protected === (f.protection === "protected");
-}
-
-function matchesRunestone(p: SiteProperties, f: RunestoneFilters): boolean {
-  return f.location === "all" || p.location_role === f.location;
-}
-
-function matchesPlacename(p: SiteProperties, f: PlacenameFilters): boolean {
-  if (f.suffix === "dated" && !p.suffix_family) return false;
-  if (f.suffix !== "all" && f.suffix !== "dated" && p.suffix_family !== f.suffix) return false;
-  if (
-    f.confidence !== "all" &&
-    (CONFIDENCE_RANK[p.confidence ?? ""] ?? 0) < (CONFIDENCE_RANK[f.confidence] ?? 0)
-  ) {
-    return false;
-  }
-  return true;
-}
-
-/** Whether a site of the layer's own type passes that layer's filters (ignores `enabled`). */
-export function matchesLayerFilters(
-  key: LayerKey,
-  p: SiteProperties,
-  filters: FilterState,
-): boolean {
-  const period = filters[key].period;
-  if (period !== "all" && p.period !== period) return false;
-  switch (key) {
-    case "gravhoeje":
-      return matchesMound(p, filters.gravhoeje);
-    case "runesten":
-      return matchesRunestone(p, filters.runesten);
-    case "bynavne":
-      return matchesPlacename(p, filters.bynavne);
-    case "kirker":
-      return true;
-  }
-}
-
-/** Splits all sites into one list per layer, so filtering only scans the layer's own sites. */
-export function groupByLayer(features: readonly SiteFeature[]): Record<LayerKey, SiteFeature[]> {
-  const groups: Record<LayerKey, SiteFeature[]> = {
-    gravhoeje: [],
-    runesten: [],
-    bynavne: [],
-    kirker: [],
-  };
-  const keyByType = new Map(Object.values(LAYERS).map((layer) => [layer.siteType, layer.key]));
-  for (const feature of features) {
-    const key = keyByType.get(feature.properties.site_type);
-    if (key) groups[key].push(feature);
-  }
-  return groups;
-}
-
-/** The sites a layer draws: none when the layer is switched off. */
-export function filterLayer(
-  key: LayerKey,
+export function filterMounds(
   features: readonly SiteFeature[],
-  filters: FilterState,
+  filters: MoundFilters,
 ): SiteFeature[] {
-  if (!filters[key].enabled) return [];
-  const siteType = LAYERS[key].siteType;
-  return features.filter(
-    (feature) =>
-      feature.properties.site_type === siteType &&
-      matchesLayerFilters(key, feature.properties, filters),
-  );
+  return features.filter((feature) => matchesFilters(feature, filters));
+}
+
+/**
+ * Period select options built from the data: only periods that occur, in
+ * chronological order, with their counts (e.g. "Stenalder (12.942)").
+ */
+export function periodOptions(
+  features: readonly SiteFeature[],
+): Array<[value: string, label: string]> {
+  const counts = new Map<string, number>();
+  for (const { properties } of features) {
+    counts.set(properties.period, (counts.get(properties.period) ?? 0) + 1);
+  }
+  const options: Array<[string, string]> = [["all", "Alle perioder"]];
+  for (const period of Object.keys(PERIOD_NAMES) as Period[]) {
+    const count = counts.get(period);
+    if (!count) continue;
+    const label = period === "ukendt" ? UNDATED_LABEL : PERIOD_NAMES[period];
+    options.push([period, `${label} (${formatNumber(count)})`]);
+  }
+  return options;
 }
 
 export interface Bounds {

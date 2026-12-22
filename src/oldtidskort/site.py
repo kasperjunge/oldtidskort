@@ -25,24 +25,17 @@ from typing import Any
 DATA_FORMAT = "oldtidskort-v2"
 #: Path of the data file inside a built site; the web map fetches it from here.
 SITE_DATA_PATH = Path("data") / "lokaliteter.json"
-#: Site types the published map must contain at least one feature of.
-REQUIRED_KINDS = ("gravhoej", "runesten", "bynavn", "kirke")
+#: Site types the published map must contain at least one feature of. The map
+#: shows burial mounds only; the other sources stay available in the pipeline.
+REQUIRED_KINDS = ("gravhoej",)
 #: Minimum feature count per site type for a deployable site: about 80% of the
-#: counts in December 2026 (96,791 / 308 / 8,644 / 3,017). The weekly deploy is
-#: unattended, so a partial upstream answer must fail here instead of going
-#: live. Raise these when the sources grow; lower them only on purpose.
-MIN_COUNTS: dict[str, int] = {
-    "gravhoej": 77_000,
-    "runesten": 240,
-    "bynavn": 6_900,
-    "kirke": 2_400,
-}
+#: count in December 2026 (96,791). The weekly deploy is unattended, so a
+#: partial upstream answer must fail here instead of going live. Raise this
+#: when the source grows; lower it only on purpose.
+MIN_COUNTS: dict[str, int] = {"gravhoej": 77_000}
 #: Map layer file in `data/processed/` -> the build command that produces it.
 LAYERS: dict[str, str] = {
     "fund_og_fortidsminder.geojson": "fund_og_fortidsminder",
-    "runesten_lokationer.geojson": "runestones",
-    "bynavne_osm.geojson": "bynavne_osm",
-    "kirker_osm.geojson": "kirker_osm",
 }
 
 

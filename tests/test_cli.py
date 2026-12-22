@@ -13,12 +13,7 @@ from oldtidskort.pipeline import BuildReport
 from oldtidskort.site import LAYERS
 
 runner = CliRunner()
-KINDS = {
-    "fund_og_fortidsminder.geojson": "gravhoej",
-    "runesten_lokationer.geojson": "runesten",
-    "bynavne_osm.geojson": "bynavn",
-    "kirker_osm.geojson": "kirke",
-}
+KINDS = {"fund_og_fortidsminder.geojson": "gravhoej"}
 
 
 @pytest.fixture
@@ -64,13 +59,8 @@ def test_build_map_builds_exactly_the_map_layers(project, monkeypatch):
     )
     result = runner.invoke(app, ["build", "map", "--refresh"])
     assert result.exit_code == 0, result.output
-    # Registry sources first: the runestone build reads their raw cache.
-    assert calls == [
-        ("fund_og_fortidsminder", True),
-        ("bynavne_osm", True),
-        ("kirker_osm", True),
-        ("runestones", True),
-    ]
+    # The map shows burial mounds only, so nothing else is fetched.
+    assert calls == [("fund_og_fortidsminder", True)]
     assert {name for name, _ in calls} == set(LAYERS.values())
 
 
@@ -80,12 +70,7 @@ def test_site_data_writes_default_web_data_file(project):
     target = project / "web" / "public" / "data" / "lokaliteter.json"
     payload = json.loads(target.read_text(encoding="utf-8"))
     assert payload["format"] == "oldtidskort-v2"
-    assert sorted(row[3] for row in payload["features"]) == [
-        "bynavn",
-        "gravhoej",
-        "kirke",
-        "runesten",
-    ]
+    assert [row[3] for row in payload["features"]] == ["gravhoej"]
 
 
 def test_site_data_honours_out(project, tmp_path):
@@ -96,10 +81,10 @@ def test_site_data_honours_out(project, tmp_path):
 
 
 def test_site_data_explains_missing_inputs(project):
-    (project / "data" / "processed" / "runesten_lokationer.geojson").unlink()
+    (project / "data" / "processed" / "fund_og_fortidsminder.geojson").unlink()
     result = runner.invoke(app, ["site", "data"])
     assert result.exit_code == 1
-    assert "oldtidskort build runestones" in result.output
+    assert "oldtidskort build fund_og_fortidsminder" in result.output
 
 
 def test_site_validate_round_trip(project):
@@ -110,7 +95,7 @@ def test_site_validate_round_trip(project):
 
     result = runner.invoke(app, ["site", "validate", "--no-min-counts"])
     assert result.exit_code == 0, result.output
-    assert "Validated: 4 features" in result.output
+    assert "Validated: 1 features" in result.output
 
     strict = runner.invoke(app, ["site", "validate"])
     assert strict.exit_code == 1

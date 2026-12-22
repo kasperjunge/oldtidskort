@@ -1,66 +1,59 @@
-import { LAYER_KEYS, type LayerKey } from "../data/constants";
-import { suffixOptions } from "../data/expand";
 import type { DescribableProperties } from "../data/format";
 import type { SiteFeature } from "../data/types";
 import {
+  activeFilterCount,
   countInBounds,
   defaultFilters,
-  filterLayer,
-  groupByLayer,
+  filterMounds,
+  periodOptions,
   type Bounds,
-  type FilterState,
+  type MoundFilters,
 } from "../filters/filters";
 
 export type LoadStatus = "loading" | "ready" | "error";
 
-/** All UI state. Tab focus and layer visibility are independent. */
+/** All UI state. */
 export class AppState {
   status = $state<LoadStatus>("loading");
-  selectedTab = $state<LayerKey>("gravhoeje");
-  filters = $state<FilterState>(defaultFilters());
+  filters = $state<MoundFilters>(defaultFilters());
   /** Site shown in the detail panel, or null when it is closed. */
   detail = $state.raw<DescribableProperties | null>(null);
-  /** Current map viewport; counts only consider sites inside it. */
+  /** Position of the site in the detail panel, highlighted on the map. */
+  selectedPoint = $state.raw<[number, number] | null>(null);
+  /** Current map viewport; the count only considers sites inside it. */
   bounds = $state.raw<Bounds | null>(null);
+  /** Whether the bottom sheet is expanded (small screens only; desktop always shows the panel). */
+  sheetOpen = $state(false);
 
   /**
-   * 100k+ features: kept raw (not deeply reactive) so Svelte never proxies them.
+   * ~100k features: kept raw (not deeply reactive) so Svelte never proxies them.
    * Replaced wholesale once when data has loaded.
    */
   features = $state.raw<SiteFeature[]>([]);
 
-  readonly byLayer = $derived(groupByLayer(this.features));
-  readonly suffixOptions = $derived(suffixOptions(this.byLayer.bynavne));
+  readonly matching = $derived(filterMounds(this.features, this.filters));
+  readonly visibleCount = $derived(countInBounds(this.matching, this.bounds));
+  readonly periodOptions = $derived(periodOptions(this.features));
+  readonly activeFilters = $derived(activeFilterCount(this.filters));
+  readonly ready = $derived(this.status === "ready");
 
-  // One derived per layer, so changing one layer's filters only refilters
-  // (and re-uploads to the map) that layer.
-  readonly #gravhoeje = $derived(filterLayer("gravhoeje", this.byLayer.gravhoeje, this.filters));
-  readonly #runesten = $derived(filterLayer("runesten", this.byLayer.runesten, this.filters));
-  readonly #bynavne = $derived(filterLayer("bynavne", this.byLayer.bynavne, this.filters));
-  readonly #kirker = $derived(filterLayer("kirker", this.byLayer.kirker, this.filters));
-
-  /** The sites a layer draws (empty when switched off). */
-  matching(key: LayerKey): SiteFeature[] {
-    switch (key) {
-      case "gravhoeje":
-        return this.#gravhoeje;
-      case "runesten":
-        return this.#runesten;
-      case "bynavne":
-        return this.#bynavne;
-      case "kirker":
-        return this.#kirker;
-    }
+  openDetail(properties: DescribableProperties, point: [number, number]): void {
+    this.detail = properties;
+    this.selectedPoint = point;
+    this.sheetOpen = false;
   }
 
-  /** Matching sites inside the current viewport, per layer. */
-  readonly counts = $derived(
-    Object.fromEntries(
-      LAYER_KEYS.map((key) => [key, countInBounds(this.matching(key), this.bounds)]),
-    ) as Record<LayerKey, number>,
-  );
+  closeDetail(): void {
+    this.detail = null;
+    this.selectedPoint = null;
+  }
 
-  readonly visibleTotal = $derived(LAYER_KEYS.reduce((sum, key) => sum + this.counts[key], 0));
+  toggleSheet(): void {
+    this.sheetOpen = !this.sheetOpen;
+    if (this.sheetOpen) this.closeDetail();
+  }
 
-  readonly ready = $derived(this.status === "ready");
+  resetFilters(): void {
+    this.filters = defaultFilters();
+  }
 }

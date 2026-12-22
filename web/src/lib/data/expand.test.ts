@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../e2e/fixtures/lokaliteter.json";
-import { expandCompact, expandRow, isCompactPayload, parseDetails, suffixOptions } from "./expand";
+import { expandCompact, expandRow, isCompactPayload, parseDetails } from "./expand";
 import type { CompactPayload, CompactRow } from "./types";
 
 const payload = fixture as unknown as CompactPayload;
@@ -37,26 +37,21 @@ describe("expandRow", () => {
     });
   });
 
-  it("flattens the fields filters use", () => {
+  it("only marks burial mounds as protected or not", () => {
     const row: CompactRow = [
       10,
       55,
-      "b:1",
-      "bynavn",
-      "Ålum",
+      "r:1",
+      "runesten",
+      "Sten",
       null,
-      "jernalder",
+      "vikingetid",
       null,
       null,
-      { suffix_family: "um", suffix_label: "-um", confidence: "medium" },
+      null,
       null,
     ];
-    const p = expandRow(row).properties;
-    expect(p.protected).toBeNull();
-    expect(p.suffix_family).toBe("um");
-    expect(p.suffix_label).toBe("-um");
-    expect(p.confidence).toBe("medium");
-    expect(p.location_role).toBeNull();
+    expect(expandRow(row).properties.protected).toBeNull();
   });
 
   it("treats a missing details object as empty", () => {
@@ -93,19 +88,11 @@ describe("expandCompact", () => {
     const collection = expandCompact(payload);
     expect(collection.type).toBe("FeatureCollection");
     expect(collection.features).toHaveLength(payload.features.length);
-    const types = new Set(collection.features.map((f) => f.properties.site_type));
-    expect(types).toEqual(new Set(["gravhoej", "runesten", "bynavn", "kirke"]));
   });
-});
 
-describe("suffixOptions", () => {
-  it("lists each dated suffix family once, sorted by Danish label", () => {
-    const options = suffixOptions(expandCompact(payload).features);
-    expect(options).toEqual([
-      ["by", "-by"],
-      ["lev", "-lev"],
-      ["um", "-um"],
-      ["vi", "-vi / -ve"],
-    ]);
+  it("keeps only the requested site type", () => {
+    const { features } = expandCompact(payload, "gravhoej");
+    expect(features).toHaveLength(6);
+    expect(new Set(features.map((f) => f.properties.site_type))).toEqual(new Set(["gravhoej"]));
   });
 });

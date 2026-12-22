@@ -13,8 +13,8 @@ Designvalg:
   (`core/geo.py`).
 - **To formater ud**: GeoJSON til kortlag, Parquet til analyse.
 
-Kortet bruger ikke GeoJSON-filerne direkte. `oldtidskort site data` pakker de
-fire kortlag til det kompakte format `oldtidskort-v2`; se
+Kortet bruger ikke GeoJSON-filerne direkte. `oldtidskort site data` pakker
+gravhøjslaget til det kompakte format `oldtidskort-v2`; se
 [arkitektur.md](arkitektur.md#dataformatet-oldtidskort-v2).
 
 ## Perioder

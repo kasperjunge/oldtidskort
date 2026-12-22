@@ -1,16 +1,20 @@
 <script lang="ts">
   import maplibregl from "maplibre-gl";
   import { onMount } from "svelte";
-  import { LAYER_KEYS, LAYERS } from "../data/constants";
   import type { DescribableProperties } from "../data/format";
   import { loadSites } from "../data/load";
   import type { Bounds } from "../filters/filters";
-  import { addSiteLayers, setLayerData } from "../map/layers";
-  import { BASE_STYLE, INITIAL_VIEW, ZOOM_RANGE } from "../map/style";
+  import { addMoundLayer, MOUND_LAYER, setMoundData } from "../map/layers";
+  import { addSelectionLayer, setSelection } from "../map/selection";
+  import { BASE_STYLE, DENMARK_BOUNDS, INITIAL_VIEW, ZOOM_RANGE } from "../map/style";
+  import { isNarrow } from "../state/media";
   import type { AppState } from "../state/app.svelte";
   import DetailPanel from "./DetailPanel.svelte";
 
   let { app }: { app: AppState } = $props();
+
+  /** Tap tolerance in pixels: small mounds must be easy to hit with a finger. */
+  const HIT_RADIUS = 14;
 
   let container: HTMLDivElement;
   let map: maplibregl.Map | undefined;
@@ -26,23 +30,57 @@
     };
   }
 
-  // One effect per layer: changing one layer's filters only re-uploads that layer.
-  for (const key of LAYER_KEYS) {
-    $effect(() => {
-      const features = app.matching(key);
-      if (layersReady && map) setLayerData(map, key, features);
-    });
+  /** The rendered mound nearest to a point within HIT_RADIUS, if any. */
+  function moundAt(target: maplibregl.Map, point: maplibregl.Point) {
+    const box: [maplibregl.PointLike, maplibregl.PointLike] = [
+      [point.x - HIT_RADIUS, point.y - HIT_RADIUS],
+      [point.x + HIT_RADIUS, point.y + HIT_RADIUS],
+    ];
+    let best: { feature: maplibregl.MapGeoJSONFeature; distance: number } | undefined;
+    for (const feature of target.queryRenderedFeatures(box, { layers: [MOUND_LAYER] })) {
+      if (feature.geometry.type !== "Point") continue;
+      const projected = target.project(feature.geometry.coordinates as [number, number]);
+      const distance = projected.dist(point);
+      if (!best || distance < best.distance) best = { feature, distance };
+    }
+    return best?.feature;
   }
 
+  $effect(() => {
+    const features = app.matching;
+    if (layersReady && map) setMoundData(map, features);
+  });
+
+  $effect(() => {
+    const point = app.selectedPoint;
+    if (layersReady && map) setSelection(map, point);
+  });
+
   onMount(() => {
+    const narrow = isNarrow();
     const instance = new maplibregl.Map({
       container,
       style: BASE_STYLE,
-      ...INITIAL_VIEW,
+      ...(narrow ? { bounds: DENMARK_BOUNDS, fitBoundsOptions: { padding: 12 } } : INITIAL_VIEW),
       ...ZOOM_RANGE,
+      // Rotating and tilting a flat point map only gets in the way, especially on touch.
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      attributionControl: { compact: true },
     });
+    instance.touchZoomRotate.disableRotation();
+    instance.keyboard.disableRotation();
     map = instance;
     instance.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+    instance.addControl(
+      new maplibregl.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true },
+        fitBoundsOptions: { maxZoom: 13 },
+        trackUserLocation: true,
+      }),
+      "top-right",
+    );
 
     // Start downloading while the map initialises; errors are handled on load.
     const sites = loadSites();
@@ -51,22 +89,29 @@
     instance.on("load", async () => {
       try {
         const data = await sites;
-        addSiteLayers(instance);
-        const siteLayers = LAYER_KEYS.flatMap((key) => LAYERS[key].mapLayers);
-        // One click handler for all site layers: the topmost rendered feature
-        // wins, so overlapping sites open the one drawn on top.
+        addMoundLayer(instance);
+        addSelectionLayer(instance);
         instance.on("click", (event) => {
-          const [feature] = instance.queryRenderedFeatures(event.point, { layers: siteLayers });
-          if (feature) app.detail = feature.properties as DescribableProperties;
+          const feature = moundAt(instance, event.point);
+          if (!feature) {
+            app.closeDetail();
+            return;
+          }
+          const [lon, lat] = (feature.geometry as { coordinates: number[] }).coordinates;
+          const coordinates: [number, number] = [lon, lat];
+          app.openDetail(feature.properties as DescribableProperties, coordinates);
+          // Keep the tapped mound visible above the detail sheet on small screens.
+          if (isNarrow() && event.point.y > container.clientHeight * 0.4) {
+            instance.easeTo({
+              center: coordinates,
+              offset: [0, -container.clientHeight * 0.22],
+              duration: 300,
+            });
+          }
         });
-        for (const layerId of siteLayers) {
-          instance.on("mouseenter", layerId, () => {
-            instance.getCanvas().style.cursor = "pointer";
-          });
-          instance.on("mouseleave", layerId, () => {
-            instance.getCanvas().style.cursor = "";
-          });
-        }
+        instance.on("mousemove", (event) => {
+          instance.getCanvas().style.cursor = moundAt(instance, event.point) ? "pointer" : "";
+        });
         app.features = data.features;
         app.bounds = viewport(instance);
         layersReady = true;
@@ -77,7 +122,7 @@
       }
     });
 
-    // Panning only changes the counts, never which features are drawn.
+    // Panning only changes the count, never which features are drawn.
     instance.on("moveend", () => {
       app.bounds = viewport(instance);
     });
@@ -89,10 +134,10 @@
   });
 </script>
 
-<section class="map-wrap" aria-label="Kort over danske gravhøje, runesten, kirker og bynavne">
+<section class="map-wrap" aria-label="Kort over danske gravhøje">
   <div id="map" bind:this={container}></div>
   {#if app.status === "loading"}
-    <div id="loading" class="loading"><i></i><span>Henter kortets lokaliteter</span></div>
+    <div id="loading" class="loading"><i></i><span>Henter gravhøjene</span></div>
   {:else if app.status === "error"}
     <div id="error" class="error" role="alert">
       <strong>Kortdata kunne ikke indlæses</strong>
