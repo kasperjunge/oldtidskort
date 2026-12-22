@@ -1,0 +1,61 @@
+name: Datafejl
+description: Et punkt på kortet har forkert placering, type, datering eller andre forkerte oplysninger — eller mangler.
+title: "[Data]: "
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tak for at hjælpe med datakvaliteten! Oldtidskort viser data fra Fund og Fortidsminder, Wikidata, Samnordisk runtextdatabas og OpenStreetMap. Er fejlen i selve kilden, er det mest effektivt at rette den dér — men meld den gerne her også, så vi kan se, om vores udvælgelse eller fortolkning er skyld i den.
+  - type: dropdown
+    id: lag
+    attributes:
+      label: Kortlag
+      options:
+        - Gravhøje
+        - Runesten
+        - Bynavne
+        - Kirker
+    validations:
+      required: true
+  - type: dropdown
+    id: fejltype
+    attributes:
+      label: Hvilken slags fejl?
+      options:
+        - Forkert placering
+        - Forkert type (fx ikke en gravhøj)
+        - Forkert periode eller datering
+        - Forkert navn eller andre oplysninger
+        - Punktet mangler på kortet
+        - Dublet
+        - Andet
+    validations:
+      required: true
+  - type: input
+    id: punkt
+    attributes:
+      label: Punktet
+      description: Navn og/eller link til registreringen fra punktets detaljepanel (fx Fund og Fortidsminder, Wikidata eller OpenStreetMap).
+      placeholder: "Fx Jellingstenene eller https://www.kulturarv.dk/fundogfortidsminder/Lokalitet/…"
+    validations:
+      required: true
+  - type: input
+    id: koordinater
+    attributes:
+      label: Koordinater
+      description: Hvis placeringen er forkert eller punktet mangler, så angiv gerne den korrekte placering.
+      placeholder: "55.7562, 9.4194"
+  - type: textarea
+    id: beskrivelse
+    attributes:
+      label: Hvad er forkert, og hvad er rigtigt?
+    validations:
+      required: true
+  - type: textarea
+    id: kilde
+    attributes:
+      label: Kilde
+      description: Hvor kommer den korrekte oplysning fra? Litteratur, register eller egen observation i landskabet.
+    validations:
+      required: true

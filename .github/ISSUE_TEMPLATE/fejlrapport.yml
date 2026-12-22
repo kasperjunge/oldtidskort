@@ -1,0 +1,57 @@
+name: Fejlrapport
+description: Noget virker ikke, som det skal — på kortet, i data-pipelinen eller i dokumentationen.
+title: "[Fejl]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tak for at melde fejlen! Er det et punkt på kortet, der har forkerte oplysninger, så brug hellere skabelonen **Datafejl**.
+  - type: dropdown
+    id: omraade
+    attributes:
+      label: Hvor opstår fejlen?
+      options:
+        - Kortet (web-appen)
+        - Datapipelinen / kommandolinjen (oldtidskort)
+        - Udviklingsmiljø (make, npm, uv)
+        - Dokumentation
+        - Andet
+    validations:
+      required: true
+  - type: textarea
+    id: beskrivelse
+    attributes:
+      label: Hvad skete der?
+      description: Beskriv fejlen kort og præcist.
+    validations:
+      required: true
+  - type: textarea
+    id: forventet
+    attributes:
+      label: Hvad forventede du?
+    validations:
+      required: true
+  - type: textarea
+    id: trin
+    attributes:
+      label: Sådan genskaber du fejlen
+      description: Trin for trin, fx hvilke faner og filtre der var slået til, eller hvilken kommando du kørte.
+      placeholder: |
+        1. Åbn kortet
+        2. Slå runesten til
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: miljoe
+    attributes:
+      label: Miljø
+      description: Browser og enhed — eller styresystem, Python-/Node-version og commit, hvis fejlen er lokal.
+      placeholder: "Fx Firefox 140 på macOS, eller: macOS 15, Node 22, commit abc1234"
+  - type: textarea
+    id: log
+    attributes:
+      label: Fejlbesked, log eller skærmbillede
+      description: Indsæt gerne fejlbeskeden fra terminalen eller browserens konsol. Den formateres automatisk som kode.
+      render: shell

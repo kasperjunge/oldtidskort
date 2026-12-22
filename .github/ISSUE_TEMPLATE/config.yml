@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Åbn kortet
+    url: https://kasperjunge.github.io/oldtidskort/
+    about: Se den offentlige udgave af Oldtidskort.
+  - name: Fejl i Fund og Fortidsminders egne registreringer
+    url: https://www.kulturarv.dk/fundogfortidsminder/
+    about: Er selve registreringen forkert hos Slots- og Kulturstyrelsen, skal den rettes dér. Brug skabelonen “Datafejl”, hvis fejlen opstår i Oldtidskort.

@@ -14,7 +14,7 @@ allerede indeholder den skelnen, feltet mangler.
 
 ## 0. Hvad vi faktisk har (målt på det aktuelle datasæt)
 
-Tal fra `data/curated/runestones/`, kørt 2026-09-07:
+Tal fra `data/derived/runestones/`, kørt 2026-09-07:
 
 | Mål | Antal |
 | --- | --- |
@@ -201,7 +201,7 @@ elite, der skal legitimere sig" forudsiger snarere en blanding. Testen er
 aldrig kørt, fordi de to datasæt aldrig er lagt sammen maskinelt.
 
 **Bemærk licensen.** Stednavnedatabasens vilkår skal afklares, før laget
-publiceres — følg projektets egne kildekrav i `docs/kilder.md`.
+publiceres — følg projektets egne kildekrav i [`docs/kilder.md`](../kilder.md).
 
 ---
 
@@ -220,7 +220,7 @@ databaser ud af ustruktureret legacy-litteratur.
 (runer.ku.dk) har ingen offentlig API, og Fund og Fortidsminders beskrivelser
 er fritekst. Ingen har systematisk konverteret de danske fundbeskrivelser til
 **stedvurderinger med rolle, metode, usikkerhedsradius og kildecitat** — præcis
-det skema, `data/curated/runestones/` allerede definerer med `role`,
+det skema, `data/derived/runestones/` allerede definerer med `role`,
 `coordinate_method`, `uncertainty_m` og `evidence.csv`.
 
 **Det novelle bidrag.** En agentpipeline, der for hver sten læser

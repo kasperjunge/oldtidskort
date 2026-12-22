@@ -47,6 +47,12 @@ nuværende koordinater, oplyser proveniens, placering, bevaringsstatus og om en
 placering udtrykkeligt er oprindelig. Fund og Fortidsminder importeres som
 registerobservationer og sammenkobles kun med en sten via dokumenterede ID'er.
 
+Researchdatasættet bygges med `uv run oldtidskort build runestones` og skrives
+til `data/derived/runestones/` (genereret — rediger ikke i hånden) samt
+kortlaget `data/processed/runesten_lokationer.geojson`, som er det, kortet
+viser. Det rene Wikidata-lag (`oldtidskort build runesten`) bygges stadig og
+indgår i det samlede `alle_lokaliteter`, men ikke i kortet.
+
 ## Bynavne
 `place`-noderne `city|town|village|hamlet|suburb` hentes fra Overpass.
 `isolated_dwelling` og `farm` udelades: de er så ujævnt kortlagt, at de ville

@@ -1,0 +1,36 @@
+name: Ønske eller idé
+description: Foreslå en ny funktion, et nyt kortlag, en ny datakilde eller en forbedring.
+title: "[Idé]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tak for idéen! Større ændringer — som en ny datakilde eller et nyt kortlag — er bedst at drøfte her, før der skrives kode.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Hvad vil du gerne kunne?
+      description: Beskriv behovet eller spørgsmålet, kortet ikke kan besvare i dag.
+    validations:
+      required: true
+  - type: textarea
+    id: forslag
+    attributes:
+      label: Forslag til løsning
+      description: Hvordan kunne det se ud eller virke?
+  - type: textarea
+    id: kilde
+    attributes:
+      label: Datakilde og licens
+      description: Kræver idéen nye data, så angiv gerne kilde, adgang (API, download) og licens.
+  - type: textarea
+    id: alternativer
+    attributes:
+      label: Alternativer eller andet
+  - type: checkboxes
+    id: bidrag
+    attributes:
+      label: Bidrag
+      options:
+        - label: Jeg vil gerne selv lave et pull request.
