@@ -1,27 +1,25 @@
-# Oldtidskort — kort over gravhøje, runesten og oldtidsminder i Danmark
+# Oldtidskort — kort over Danmarks gravhøje
 
-**Et åbent, interaktivt kort over mere end 100.000 registrerede gravhøje, andre gravminder, runesten, kirker og daterede bynavne i Danmark.**
+**Et åbent, interaktivt kort over næsten 100.000 registrerede gravhøje og gravminder i Danmark.**
 
 [Åbn kortet →](https://kasperjunge.github.io/oldtidskort/)
 
-[![Oldtidskort: tusindvis af registrerede gravhøje og runesten på et kort over Jylland](web/public/og.jpg)](https://kasperjunge.github.io/oldtidskort/)
+[![Oldtidskort: tusindvis af registrerede gravhøje på et kort over Jylland](web/public/og.jpg)](https://kasperjunge.github.io/oldtidskort/)
 
 Oldtidskort gør Slots- og Kulturstyrelsens landsdækkende data fra Fund og
 Fortidsminder nemme at udforske. Zoom ind på dit lokalområde, filtrér efter
-periode eller fredningsstatus, og klik på et punkt for at gå videre til den
-officielle registrering.
+periode eller fredningsstatus, og tryk på en høj for at se registreringen og gå
+videre til Fund og Fortidsminder.
 
 Kortet viser blandt andet rundhøje, langhøje, dysser, jættestuer,
 skibssætninger og gravpladser. Både fredede og ikke-fredede registreringer er
 med. Det er et historisk register — ikke en garanti for, at et gravminde stadig
 er synligt eller tilgængeligt i landskabet.
 
-Kortet starter med kun gravhøje slået til. Topbaren har faner for gravhøje,
-runesten, bynavne og kirker. Hver fane har sin egen til/fra-knap og egne
-filtre, inklusive periode. Faneskift bevarer aktive lag og deres filtre. Det
-gør det muligt at holde lagene op mod hinanden — for eksempel `-lev`-byernes
-jernaldernavne mod bronzealderens gravhøje, eller `-torp`-navnenes
-udflytterbebyggelser mod runestenene.
+Kortet er bygget til at fungere lige godt på mobilen i felten som på en stor
+skærm: På telefonen fylder kortet hele skærmen, filtrene ligger i et panel i
+bunden, og knappen med sigtekornet viser, hvor du står — og dermed hvilke høje
+der ligger lige i nærheden.
 
 ## Prøv det
 
@@ -38,7 +36,7 @@ eller 24 LTS; se `web/.nvmrc`) og `make`.
 git clone https://github.com/kasperjunge/oldtidskort.git
 cd oldtidskort
 make setup   # Python- og npm-afhængigheder + pre-commit-hooks
-make data    # hent kildedata og byg alle kortlag
+make data    # hent kildedata og byg alle datasæt
 make dev     # skriv kortdata og start Vite-udviklingsserveren
 ```
 
@@ -90,7 +88,7 @@ Se [docs/arkitektur.md](docs/arkitektur.md) for dataflowet fra kilde til kort.
 
 Sitet bygges og udgives af GitHub Actions (`.github/workflows/deploy.yml`) ved
 hvert push til `main`, automatisk hver mandag morgen og manuelt via
-**Run workflow** under fanen Actions. Workflowet henter alle kilder på ny,
+**Run workflow** under fanen Actions. Workflowet henter gravhøjsdata på ny,
 bygger kortdata og web-appen, validerer buildet, udgiver det med
 `actions/deploy-pages` og tjekker til sidst, at datafilen på det offentlige site
 er den, der netop blev bygget.
@@ -102,9 +100,14 @@ make site      # kortdata + Vite-build + validering af web/dist
 make preview   # servér web/dist lokalt
 ```
 
-## Daterede bynavne
+## Øvrige datasæt i pipelinen
 
-Bynavnelaget henter danske bebyggelser fra OpenStreetMap og daterer dem efter
+Kortet viser kun gravhøje. Datapipelinen indeholder også datasæt, der ikke er på
+kortet, men som kan bygges og bruges til analyse:
+
+### Daterede bynavne
+
+`oldtidskort build bynavne_osm` henter danske bebyggelser fra OpenStreetMap og daterer dem efter
 navneendelsen ud fra det kuraterede datasæt i
 `data/curated/placename_suffixes/`. `-lev`, `-inge` og `-um` hører til ældre
 jernalder, `-by` og `-torp/-rup` til vikingetiden, `-rød` og `-tved` til
@@ -112,12 +115,12 @@ middelalderens rydningskolonisation.
 
 Endelsen daterer **navnetypen, ikke bebyggelsen**: en landsby kan være ældre end
 sit navn, og enkelte navne er sene efterligninger af et gammelt mønster. Hver
-endelse har derfor en angivet sikkerhed, som kan filtreres på i kortet. Læs
+endelse har derfor en angivet sikkerhed. Læs
 [datasættets README](data/curated/placename_suffixes/README.md) før brug.
 
-## Dokumenteret runestensresearch
+### Dokumenteret runestensresearch
 
-Runestenslaget bygges af `oldtidskort build runestones` ud fra Wikidata,
+Runestensdatasættet bygges af `oldtidskort build runestones` ud fra Wikidata,
 Samnordisk runtextdatabas (Runor) og Fund og Fortidsminder. Resultatet ligger i
 `data/derived/runestones/` og skelner mellem oprindeligt opstillingssted,
 fundsted, nuværende placering og endnu uklassificerede registerpunkter. Hvert
@@ -143,9 +146,10 @@ Du kan også fange mig på [LinkedIn](https://www.linkedin.com/in/kasper-juunge/
 
 Gravhøjsdata kommer fra
 [Fund og Fortidsminder](https://www.kulturarv.dk/fundogfortidsminder/) hos
-Slots- og Kulturstyrelsen. Runestensresearchen bygger på Wikidata (CC0),
-Samnordisk runtextdatabas og Fund og Fortidsminder; se
-`data/derived/runestones/sources.csv`. Bynavne, kirker og baggrundskort er ©
+Slots- og Kulturstyrelsen. Baggrundskortet er © OpenStreetMap-bidragsydere
+(ODbL). Runestensresearchen i pipelinen bygger på Wikidata (CC0), Samnordisk
+runtextdatabas og Fund og Fortidsminder; se
+`data/derived/runestones/sources.csv`. Bynavne og kirker i pipelinen er ©
 OpenStreetMap-bidragsydere (ODbL). Endelsesdateringen refererer dansk
 navneforskning; se `data/curated/placename_suffixes/sources.csv`.
 Projektets kildekode er udgivet under MIT-licensen; kildedata følger deres egne

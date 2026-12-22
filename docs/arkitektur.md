@@ -60,11 +60,11 @@ Trin for trin:
    `alle_lokaliteter.geojson`/`.parquet`.
 4. **Runestensresearch** — `oldtidskort build runestones` kombinerer Wikidata,
    Runor og Fund og Fortidsminders rå fil til de relationelle CSV-tabeller i
-   `data/derived/runestones/` og kortlaget
-   `data/processed/runesten_lokationer.geojson`. Den kræver derfor, at
+   `data/derived/runestones/` og
+   `data/processed/runesten_lokationer.geojson` (ikke på kortet). Den kræver derfor, at
    rådatafilen fra `fund_og_fortidsminder` findes (den hentes, hvis den mangler), og
    `build all` kører den til sidst.
-5. **Kortdata** — `oldtidskort site data` (`site.py`) læser de fire kortlag og
+5. **Kortdata** — `oldtidskort site data` (`site.py`) læser gravhøjslaget og
    skriver én kompakt fil, `web/public/data/lokaliteter.json`.
 6. **Web-app** — Vite bygger `web/` til `web/dist/`. Alt i `web/public/`
    (inklusive datafilen) kopieres uændret med, og appen henter data fra den
@@ -76,19 +76,17 @@ Trin for trin:
 
 ## Kortlag og kildefiler
 
-`lokaliteter.json` bygges af disse filer i `data/processed/`, i denne
-rækkefølge:
+Kortet viser kun gravhøje. `lokaliteter.json` bygges af én fil i
+`data/processed/` (`LAYERS` i `site.py`):
 
 | Kortlag | Fil | Bygges af | `site_type` |
 | --- | --- | --- | --- |
 | Gravhøje | `fund_og_fortidsminder.geojson` | `oldtidskort build fund_og_fortidsminder` | `gravhoej` |
-| Runesten | `runesten_lokationer.geojson` | `oldtidskort build runestones` | `runesten` |
-| Bynavne | `bynavne_osm.geojson` | `oldtidskort build bynavne_osm` | `bynavn` |
-| Kirker | `kirker_osm.geojson` | `oldtidskort build kirker_osm` | `kirke` |
 
-Kilden `runesten` (Wikidata alene) bygges stadig af `build all` og indgår i
-`alle_lokaliteter`, men kortet bruger den dokumenterede research i
-`runesten_lokationer.geojson`.
+Pipelinen kan stadig bygge runesten (`build runestones` og Wikidata-kilden
+`runesten`), bynavne (`bynavne_osm`) og kirker (`kirker_osm`). De indgår i
+`build all` og det samlede `alle_lokaliteter`, men ikke i kortdata. Web-appen
+ignorerer rækker af andre typer, hvis de skulle komme med i datafilen.
 
 ## Dataformatet `oldtidskort-v2`
 
@@ -115,7 +113,7 @@ formatnavnet bør så skifte.
 | 0 | `lon` | tal | Længdegrad i WGS84, afrundet til 6 decimaler |
 | 1 | `lat` | tal | Breddegrad i WGS84, afrundet til 6 decimaler |
 | 2 | `id` | tekst | Stabilt id, `<kilde>:<kildens id>` |
-| 3 | `site_type` | tekst | `gravhoej`, `runesten`, `bynavn` eller `kirke` |
+| 3 | `site_type` | tekst | `gravhoej` (kontrakten tillader også `runesten`, `bynavn` og `kirke`, men kortet viser kun gravhøje) |
 | 4 | `name` | tekst/null | Navn |
 | 5 | `description` | tekst/null | `extra.anlaegsbetegnelse`, hvis den findes, ellers `description` |
 | 6 | `period` | tekst | Normaliseret periode: `stenalder`, `bronzealder`, `jernalder`, `vikingetid`, `middelalder`, `renaessance` eller `ukendt` |
@@ -156,7 +154,7 @@ besked om at køre i repoet eller sætte `OLDTIDSKORT_ROOT`.
 web/
   index.html              SEO-, Open Graph- og JSON-LD-metadata
   src/main.ts             starter (hydrerer) appen
-  src/App.svelte          layout: faner, lagpaneler, kort, detaljepanel
+  src/App.svelte          layout: panel (sidebar / bundpanel på mobil), kort
   src/app.css             al styling
   src/lib/data/           datakontrakt, udfoldning, indlæsning, tekster
   src/lib/filters/        rene filter- og tællefunktioner
@@ -167,15 +165,22 @@ web/
   e2e/                    Playwright-røgtest
 ```
 
-Over 100.000 punkter holdes uden for Svelte-reaktiviteten. Hvert lag filtreres
-for sig i JavaScript, og kun det lag, hvis filtre ændres, sendes igen til
-MapLibre. Panorering opdaterer kun tællerne.
+Næsten 100.000 punkter holdes uden for Svelte-reaktiviteten. De filtreres i
+JavaScript og sendes kun til MapLibre igen, når et filter ændres. Panorering
+opdaterer kun tælleren.
+
+På skærme under 720 px fylder kortet hele skærmen, og panelet bliver et
+bundpanel med en sammenfatningslinje (antal i kortudsnittet og knappen
+**Filtre**). Detaljepanelet vises også som bundpanel. Kortet kan ikke drejes
+eller vippes, tryk rammer den nærmeste høj inden for 14 px, og den valgte høj
+markeres med en ring. Brudpunktet findes både i `src/app.css` og
+`src/lib/state/media.ts`.
 
 ## Deploy
 
 `.github/workflows/deploy.yml` kører ved push til `main`, hver mandag kl. 04:00
 UTC og manuelt (`workflow_dispatch`). Først kører hele CI som genbrugeligt
-workflow. Byggejobbet henter derefter kortets fire lag på ny (`oldtidskort
+workflow. Byggejobbet henter derefter gravhøjsdata på ny (`oldtidskort
 build map --refresh`), skriver kortdata, bygger web-appen, validerer `web/dist`
 (inklusive minimumsantal punkter pr. type) og uploader den som Pages-artefakt. Deployjobbet udgiver
 med `actions/deploy-pages` og sammenligner til sidst SHA-256 af den offentlige

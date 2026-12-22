@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, parseCount, useFixtureData } from "./helpers";
+import { collectErrors, useFixtureData } from "./helpers";
 
-/** Initial map view (src/lib/map/style.ts). */
+/** Initial map view on wide screens (src/lib/map/style.ts). */
 const CENTER: [number, number] = [10.3, 56.15];
 const ZOOM = 6.25;
 
@@ -17,119 +17,106 @@ function offsetFromCenter([lon, lat]: [number, number]): [number, number] {
   return [px - cx, py - cy];
 }
 
-async function count(page: Page, selector: string): Promise<number> {
-  return parseCount(await page.locator(selector).textContent());
+async function openFixture(page: Page): Promise<string[]> {
+  const errors = collectErrors(page);
+  await useFixtureData(page);
+  await page.goto("./");
+  return errors;
 }
 
-test.describe("map", () => {
+test.describe("desktop", () => {
   let errors: string[];
 
   test.beforeEach(async ({ page }) => {
-    errors = collectErrors(page);
-    await useFixtureData(page);
-    await page.goto("./");
-    await expect(page.locator("#total-count")).toHaveText("15 registreringer i hele Danmark");
+    errors = await openFixture(page);
+    // The fixture also holds a runestone, which the map must ignore.
+    await expect(page.locator("#total-count")).toHaveText("6 registrerede gravhøje i hele Danmark");
   });
 
   test.afterEach(() => {
     expect(errors).toEqual([]);
   });
 
-  test("loads with the map and burial mounds shown", async ({ page }) => {
+  test("loads with the map and the burial mounds", async ({ page }) => {
     await expect(page).toHaveTitle(/Oldtidskort/);
     await expect(page.locator("#map canvas.maplibregl-canvas")).toBeVisible();
     await expect(page.locator("#loading")).toHaveCount(0);
-    await expect(page.locator("#count-gravhoeje")).toHaveText("4");
-    await expect(page.locator("#visible-count")).toHaveText("4");
-    await expect(page.locator("#tab-gravhoeje .tab-status")).toHaveText("Til");
-    await expect(page.locator("#tab-runesten .tab-status")).toHaveText("Fra");
+    await expect(page.locator("#visible-count")).toHaveText("6");
+    await expect(page.locator("#sheet-toggle")).toBeHidden();
+    await expect(page.locator('[role="tab"]')).toHaveCount(0);
   });
 
-  test("switches tabs and keeps each tab's filter state", async ({ page }) => {
-    for (const key of ["runesten", "bynavne", "kirker", "gravhoeje"]) {
-      await page.locator(`#tab-${key}`).click();
-      await expect(page.locator(`#tab-${key}`)).toHaveAttribute("aria-selected", "true");
-      await expect(page.locator(`#panel-${key}`)).toBeVisible();
-      await expect(page.locator('[role="tabpanel"]:visible')).toHaveCount(1);
-    }
-
-    await page.locator("#protection").selectOption("protected");
-    await page.locator("#tab-kirker").click();
-    await page.locator("#tab-gravhoeje").click();
-    await expect(page.locator("#protection")).toHaveValue("protected");
-  });
-
-  test("supports keyboard navigation between tabs", async ({ page }) => {
-    await page.locator("#tab-gravhoeje").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.locator("#tab-runesten")).toBeFocused();
-    await expect(page.locator("#panel-runesten")).toBeVisible();
-    await page.keyboard.press("End");
-    await expect(page.locator("#tab-kirker")).toBeFocused();
-    await page.keyboard.press("Home");
-    await expect(page.locator("#tab-gravhoeje")).toHaveAttribute("aria-selected", "true");
-  });
-
-  test("toggling a layer changes the counts", async ({ page }) => {
-    await page.locator("#tab-runesten").click();
-    await page.locator("#layer-runesten").check();
-    await expect(page.locator("#tab-runesten .tab-status")).toHaveText("Til");
-    await expect(page.locator("#count-runesten")).toHaveText("3");
-    await expect(page.locator("#visible-count")).toHaveText("7");
-
-    await page.locator("#tab-gravhoeje").click();
-    await page.locator("#layer-gravhoeje").uncheck();
-    await expect(page.locator("#count-gravhoeje")).toHaveText("0");
-    await expect(page.locator("#visible-count")).toHaveText("3");
-  });
-
-  test("filters change the counts", async ({ page }) => {
-    await page.locator("#period-gravhoeje").selectOption("stenalder");
-    await expect(page.locator("#count-gravhoeje")).toHaveText("2");
-    await page.locator("#period-gravhoeje").selectOption("all");
-    await page.locator("#protection").selectOption("protected");
-    await expect(page.locator("#count-gravhoeje")).toHaveText("2");
-
-    await page.locator("#tab-bynavne").click();
-    await page.locator("#layer-bynavne").check();
-    await expect(page.locator("#count-bynavne")).toHaveText("5");
-    // Suffix options are built from the data.
-    await expect(page.locator("#suffix option")).toHaveText([
-      "Alle bynavne",
-      "Kun daterede endelser",
-      "-by",
-      "-lev",
-      "-um",
-      "-vi / -ve",
+  test("filters change the count and can be reset", async ({ page }) => {
+    await expect(page.locator("#period option")).toHaveText([
+      "Alle perioder",
+      "Stenalder (3)",
+      "Bronzealder (1)",
+      "Jernalder (1)",
+      "Ukendt / udateret (1)",
     ]);
-    await page.locator("#suffix").selectOption("dated");
-    await expect(page.locator("#count-bynavne")).toHaveText("4");
-    await page.locator("#suffix-confidence").selectOption("high");
-    await expect(page.locator("#count-bynavne")).toHaveText("2");
-    expect(await count(page, "#visible-count")).toBe(4);
+    await page.locator("#period").selectOption("stenalder");
+    await expect(page.locator("#visible-count")).toHaveText("3");
+    await page.locator("#protection").selectOption("unprotected");
+    await expect(page.locator("#visible-count")).toHaveText("1");
+
+    await page.locator("#reset-filters").click();
+    await expect(page.locator("#visible-count")).toHaveText("6");
+    await expect(page.locator("#period")).toHaveValue("all");
+    await expect(page.locator("#reset-filters")).toHaveCount(0);
   });
 
-  test("clicking a site opens its details", async ({ page }) => {
-    await page.locator("#tab-kirker").click();
-    await page.locator("#layer-kirker").check();
-    await expect(page.locator("#count-kirker")).toHaveText("3");
-
-    // Click where Hobro Kirke is drawn in the initial view.
+  test("clicking a mound opens its details", async ({ page }) => {
     const box = await page.locator("#map canvas").boundingBox();
     if (!box) throw new Error("map canvas has no size");
-    const [dx, dy] = offsetFromCenter([9.97, 56.85]);
-    const point = { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
+    // Kongehøj; the click lands a few pixels off to exercise the tap tolerance.
+    const [dx, dy] = offsetFromCenter([9.52, 56.05]);
+    const point = { x: box.x + box.width / 2 + dx + 6, y: box.y + box.height / 2 + dy - 5 };
     // The GeoJSON source is tiled in a worker, so retry until the site is clickable.
     await expect(async () => {
       await page.mouse.click(point.x, point.y);
-      await expect(page.locator("#detail-title")).toHaveText("Hobro Kirke", { timeout: 500 });
+      await expect(page.locator("#detail-title")).toHaveText("Kongehøj", { timeout: 500 });
     }).toPass({ timeout: 10_000 });
+    await expect(page.locator("#detail-fields")).toContainText("Fredet");
     await expect(page.locator("#detail-link")).toHaveAttribute(
       "href",
-      "https://www.openstreetmap.org/way/1",
+      "https://www.kulturarv.dk/fundogfortidsminder/Lokalitet/1001",
     );
-    await page.locator("#detail-close").click();
+    await page.keyboard.press("Escape");
     await expect(page.locator("#detail")).toHaveCount(0);
+  });
+});
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("shows a full-screen map with a bottom sheet for filters", async ({ page }) => {
+    const errors = await openFixture(page);
+    const toggle = page.locator("#sheet-toggle");
+    await expect(toggle).toBeVisible();
+    await expect(page.locator("#sheet-count")).toHaveText("6");
+    await expect(page.locator("#period")).toBeHidden();
+
+    // The map takes the whole screen above the collapsed sheet.
+    const map = await page.locator("#map").boundingBox();
+    const bar = await toggle.boundingBox();
+    if (!map || !bar) throw new Error("layout has no size");
+    expect(map.height).toBeGreaterThan(700);
+    expect(map.y + map.height).toBeLessThanOrEqual(bar.y + 1);
+
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("#period")).toBeVisible();
+    // 16px selects stop iOS from zooming in on focus.
+    expect(await page.locator("#period").evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+      "16px",
+    );
+    await page.locator("#period").selectOption("stenalder");
+    await expect(page.locator("#sheet-count")).toHaveText("3");
+
+    await toggle.tap();
+    await expect(page.locator("#period")).toBeHidden();
+    await expect(toggle.locator(".badge")).toHaveText("1");
+    expect(errors).toEqual([]);
   });
 });
 
@@ -147,8 +134,7 @@ test.describe("without JavaScript", () => {
   test("serves the prerendered panel text and links", async ({ page }) => {
     await page.goto("./");
     await expect(page.locator("h1")).toHaveText(/Oldtiden\s*i landskabet/);
-    await expect(page.getByText("Udforsk sporene i landskabet.")).toBeVisible();
-    await expect(page.locator("#tab-gravhoeje")).toHaveText(/Gravhøje/);
+    await expect(page.getByText("Næsten 100.000 registrerede gravhøje")).toBeVisible();
     await expect(
       page.locator('a[href*="github.com/kasperjunge/oldtidskort"]').first(),
     ).toBeAttached();

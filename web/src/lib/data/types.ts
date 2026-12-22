@@ -21,29 +21,6 @@ export interface SiteDetails {
   anlaegsbetegnelse?: string | null;
   fredet?: boolean | null;
   stednr?: string | null;
-  // Runestones
-  katalognummer?: string | null;
-  location_role?: string | null;
-  location_label?: string | null;
-  confidence?: string | null;
-  coordinate_method?: string | null;
-  review_status?: string | null;
-  uncertainty_m?: number | null;
-  rationale?: string | null;
-  // Placenames
-  suffix?: string | null;
-  suffix_family?: string | null;
-  suffix_label?: string | null;
-  horizon?: string | null;
-  gloss?: string | null;
-  place_rank?: string | null;
-  population?: number | null;
-  year_from?: number | null;
-  year_to?: number | null;
-  // Churches
-  denomination?: string | null;
-  heritage?: string | null;
-  wikidata?: string | null;
   [key: string]: unknown;
 }
 
@@ -82,14 +59,8 @@ export interface SiteProperties {
   url: string | null;
   extra: SiteDetails;
   municipality: string | null;
-  // Flattened from `extra` so MapLibre expressions and filters can use them.
+  // Flattened from `extra` so MapLibre expressions and filters can use it.
   protected: boolean | null;
-  location_role: string | null;
-  suffix_family: string | null;
-  suffix_label: string | null;
-  confidence: string | null;
-  year_from?: number | null;
-  year_to?: number | null;
 }
 
 export interface SiteFeature {

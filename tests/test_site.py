@@ -133,13 +133,8 @@ def test_site_data_names_the_missing_build(tmp_path):
     assert not (tmp_path / "lokaliteter.json").exists()
 
 
-def test_layer_order_is_unchanged(tmp_path):
-    assert [path.name for path in layer_paths(tmp_path)] == [
-        "fund_og_fortidsminder.geojson",
-        "runesten_lokationer.geojson",
-        "bynavne_osm.geojson",
-        "kirker_osm.geojson",
-    ]
+def test_map_shows_only_burial_mounds(tmp_path):
+    assert [path.name for path in layer_paths(tmp_path)] == ["fund_og_fortidsminder.geojson"]
 
 
 def _site(tmp_path: Path, kinds: tuple[str, ...], *, fmt: str = DATA_FORMAT) -> Path:
@@ -152,23 +147,23 @@ def _site(tmp_path: Path, kinds: tuple[str, ...], *, fmt: str = DATA_FORMAT) -> 
     return dist
 
 
-def test_validate_site_passes_with_every_kind(tmp_path):
-    dist = _site(tmp_path, ("gravhoej", "gravhoej", "runesten", "bynavn", "kirke"))
+def test_validate_site_passes_with_burial_mounds(tmp_path):
+    dist = _site(tmp_path, ("gravhoej", "gravhoej"))
     summary = validate_site(dist)
-    assert summary.total == 5
+    assert summary.total == 2
     assert summary.counts["gravhoej"] == 2
-    assert "5 features" in summary.summary()
+    assert "2 features (gravhoej: 2)" in summary.summary()
     assert "MB" in summary.summary()
 
 
-def test_validate_site_fails_on_missing_kind(tmp_path):
-    dist = _site(tmp_path, ("gravhoej", "runesten", "bynavn"))
-    with pytest.raises(SiteValidationError, match="kirke"):
+def test_validate_site_fails_without_burial_mounds(tmp_path):
+    dist = _site(tmp_path, ("runesten", "bynavn"))
+    with pytest.raises(SiteValidationError, match="gravhoej"):
         validate_site(dist)
 
 
 def test_validate_site_fails_on_wrong_format(tmp_path):
-    dist = _site(tmp_path, ("gravhoej", "runesten", "bynavn", "kirke"), fmt="v1")
+    dist = _site(tmp_path, ("gravhoej",), fmt="v1")
     with pytest.raises(SiteValidationError, match="format"):
         validate_site(dist)
 

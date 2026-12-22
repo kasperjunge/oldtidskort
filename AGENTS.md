@@ -5,10 +5,11 @@ Guide for coding agents (Codex, Claude Code, ...) working in this repository.
 
 ## Purpose
 
-Oldtidskort is an open, interactive map of Danish ancient monuments: burial
-mounds (Fund og Fortidsminder WFS), runestones (Wikidata + Runor + Fund og
-Fortidsminder), OSM place names dated by their suffix, and OSM churches. A Python
-data pipeline produces GeoJSON; a compact JSON file feeds a static Svelte +
+Oldtidskort is an open, interactive map of Danish burial mounds (Fund og
+Fortidsminder WFS), built to work well on phones. The Python data pipeline also
+builds datasets that are deliberately NOT on the map: runestones (Wikidata +
+Runor + Fund og Fortidsminder), OSM place names dated by their suffix, and OSM
+churches. A compact JSON file of the burial mounds feeds a static Svelte +
 MapLibre web map published on GitHub Pages:
 https://kasperjunge.github.io/oldtidskort/
 
@@ -65,8 +66,8 @@ Use the Makefile (`make help` lists everything):
 | `make check` | lint + typecheck + test |
 
 Useful CLI commands: `uv run oldtidskort sources`, `uv run oldtidskort build
-<source|runestones|map|all> [--refresh]` (`map` = only the four layers the web
-map uses), `uv run oldtidskort site data|validate`,
+<source|runestones|map|all> [--refresh]` (`map` = only what the web map uses,
+i.e. `fund_og_fortidsminder`), `uv run oldtidskort site data|validate`,
 `uv run oldtidskort inspect <source>`.
 
 `make data`/`make data-refresh` fetch public data over the network (Fund og
@@ -81,7 +82,8 @@ Fortidsminder is ~100k features) - only run them when the task needs real data.
    file into the research CSVs in `data/derived/runestones/` and the map layer
    `data/processed/runesten_lokationer.geojson`. `build all` runs it after the
    other sources.
-3. `site data` (`site.py`) compacts the processed layers into
+3. `site data` (`site.py`) compacts the map layers (`site.LAYERS`, burial mounds
+   only) into
    `web/public/data/lokaliteter.json` (format `oldtidskort-v2`, array rows).
 4. The web app fetches `./data/lokaliteter.json` at runtime; Vite builds
    `web/dist`, which is what gets deployed.
@@ -102,6 +104,10 @@ Never compute repo paths from `__file__` anywhere else.
 ## Testing expectations
 
 - Run `make check` before finishing any change; it must pass.
+- The map shows burial mounds only, by design; adding a layer is a product
+  decision for the owner, not a refactor.
+- UI changes must work on phones (the panel is a bottom sheet below 720px):
+  check a narrow and a wide viewport.
 - Run `make e2e` as well for UI changes (needs `cd web && npx playwright
   install chromium` once).
 - Add or update tests with behaviour changes: pytest for Python (no network;
@@ -114,7 +120,7 @@ Never compute repo paths from `__file__` anywhere else.
 Deployment is GitHub Actions only (`.github/workflows/deploy.yml`): on push to
 `main`, weekly (Monday 04:00 UTC) and on manual dispatch. It first runs the full
 CI (`ci.yml` as a reusable workflow), then refreshes the map layers
-(`oldtidskort build map --refresh`), builds the site, validates it (including the
+(`oldtidskort build map --refresh`, i.e. burial mounds only), builds the site, validates it (including the
 minimum feature counts in `site.MIN_COUNTS`), deploys to GitHub Pages and
 verifies the live data file.
 

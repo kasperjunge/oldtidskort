@@ -73,12 +73,14 @@ def build_command(
         return
     if name == MAP:
         # Only the layers in lokaliteter.json; registry sources first, as for 'all'.
-        for source in dict.fromkeys(SITE_LAYERS.values()):
+        sources = list(dict.fromkeys(SITE_LAYERS.values()))
+        for source in sources:
             if source != RUNESTONES:
                 report = build(source, paths.raw_dir, paths.processed_dir, refresh=refresh)
                 console.print(report.summary())
                 _print_paths(report.paths)
-        _build_runestones(refresh)
+        if RUNESTONES in sources:
+            _build_runestones(refresh)
         return
     if name == RUNESTONES:
         _build_runestones(refresh)

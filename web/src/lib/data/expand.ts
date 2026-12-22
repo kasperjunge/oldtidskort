@@ -40,10 +40,6 @@ export function expandRow(row: CompactRow): SiteFeature {
     extra: details,
     municipality,
     protected: siteType === "gravhoej" ? Boolean(details.fredet) : null,
-    location_role: details.location_role || null,
-    suffix_family: details.suffix_family || null,
-    suffix_label: details.suffix_label || null,
-    confidence: details.confidence || null,
   };
   return { type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] }, properties };
 }
@@ -57,20 +53,8 @@ export function isCompactPayload(payload: unknown): payload is CompactPayload {
   );
 }
 
-export function expandCompact(payload: CompactPayload): SiteCollection {
-  return { type: "FeatureCollection", features: payload.features.map(expandRow) };
-}
-
-/**
- * The suffix select is built from the data, so the curated dataset is the
- * single source of truth. Returns [family, label] pairs sorted by Danish label.
- */
-export function suffixOptions(features: readonly SiteFeature[]): Array<[string, string]> {
-  const labels = new Map<string, string>();
-  for (const { properties: p } of features) {
-    if (p.site_type === "bynavn" && p.suffix_family) {
-      labels.set(p.suffix_family, p.suffix_label ?? p.suffix_family);
-    }
-  }
-  return [...labels].sort((a, b) => a[1].localeCompare(b[1], "da"));
+/** Expands the payload, keeping only rows of `siteType` when given. */
+export function expandCompact(payload: CompactPayload, siteType?: string): SiteCollection {
+  const rows = siteType ? payload.features.filter((row) => row[3] === siteType) : payload.features;
+  return { type: "FeatureCollection", features: rows.map(expandRow) };
 }
