@@ -1,0 +1,116 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Weekly data refresh: Mondays at 04:00 UTC.
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One Pages deployment at a time; never cancel a deployment that is in progress.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.13"
+  DATA_FILE: web/dist/data/lokaliteter.json
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      data-sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+
+      - name: Install Python dependencies
+        run: uv sync --locked
+
+      - name: Fetch fresh source data and build all layers
+        run: uv run oldtidskort build all --refresh
+
+      - name: Write compact map data
+        run: uv run oldtidskort site data
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        run: npm --prefix web ci
+
+      - name: Build web app
+        run: npm --prefix web run build
+
+      - name: Validate built site
+        run: uv run oldtidskort site validate web/dist
+
+      - name: Hash map data
+        id: hash
+        run: |
+          sha256="$(sha256sum "$DATA_FILE" | awk '{print $1}')"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "Built $DATA_FILE with sha256 $sha256"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Verify live data file
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.data-sha256 }}
+        run: |
+          live_url="${PAGE_URL%/}/data/lokaliteter.json"
+          deadline=$((SECONDS + 180))
+          while true; do
+            live_sha256="$(curl --fail --silent --show-error --location \
+              "${live_url}?deploy=${GITHUB_RUN_ID}-${SECONDS}" | sha256sum | awk '{print $1}' || true)"
+            if [[ "$live_sha256" == "$EXPECTED_SHA256" ]]; then
+              echo "Deployment verified: $live_url"
+              echo "Live site: $PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if ((SECONDS >= deadline)); then
+              break
+            fi
+            sleep 10
+          done
+          echo "::error::Live data at $live_url did not match the built file within 3 minutes (expected $EXPECTED_SHA256, got ${live_sha256:-nothing})."
+          exit 1

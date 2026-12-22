@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deploy Oldtidskort"
+  short_description: "Byg, validér og publicér Oldtidskort via GitHub Actions"
+  default_prompt: "Deploy Oldtidskort ved at starte deploy-workflowet på GitHub Actions og rapportér resultatet af live-verificeringen."
