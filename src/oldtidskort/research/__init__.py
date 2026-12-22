@@ -1,2 +1,1 @@
-"""Reproducerbare researchdatasæt med eksplicit proveniens."""
-
+"""Reproducible research datasets with explicit provenance."""

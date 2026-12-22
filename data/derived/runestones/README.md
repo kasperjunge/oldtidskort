@@ -1,5 +1,11 @@
 # Runestensdatasættet
 
+> **Genereret — rediger ikke i hånden.** Alle filer i denne mappe skrives af
+> `oldtidskort build runestones`. Manuelle rettelser bliver overskrevet ved
+> næste kørsel. Ret i stedet importlogikken i
+> `src/oldtidskort/research/runestones/` eller kilderne, og generér filerne på
+> ny.
+
 Dette er et åbent researchdatasæt over runesten med tilknytning til det
 nuværende Danmark. Formålet er at skelne mellem:
 
@@ -63,12 +69,29 @@ Datasættet må derfor filtreres på `review_status=reviewed`, hvis det skal bru
 til konklusioner om historiske steder. Alle øvrige rækker er åbne
 researchhypoteser, ikke færdige faglige konklusioner.
 
-## Reproduktion
+## Reproduktion og opdatering
+
+Mappen er et committed snapshot, så ændringer i datasættet kan reviewes som
+diff i et pull request. Generér det på ny med:
 
 ```bash
-uv run python scripts/build_runestone_research.py --refresh
+uv run oldtidskort build runestones            # bruger cachede rådata i data/raw/
+uv run oldtidskort build runestones --refresh  # henter Wikidata og Runor på ny
 ```
 
+Kommandoen henter Wikidata (SPARQL) og Samnordisk runtextdatabases Runor-API
+og læser Fund og Fortidsminders rådata fra `data/raw/` (den hentes, hvis den
+mangler, men genhentes kun af `oldtidskort build fund_og_fortidsminder
+--refresh` eller `oldtidskort build all --refresh`). Ud over CSV-filerne her
+skrives kortlaget `data/processed/runesten_lokationer.geojson`, som kortet
+viser. `oldtidskort build all` (`make data`) kører den som sidste trin.
+
+Snapshottet opdateres, når nogen kører kommandoen og committer resultatet —
+typisk sammen med ændringer i importlogikken. Det publicerede kort bygges af
+GitHub Actions med friske kildedata hver uge og bruger derfor ikke
+nødvendigvis præcis den committede udgave.
+
 Importlogikken og valideringsreglerne ligger i
-`src/oldtidskort/research/`. Wikidata er CC0. Data fra Fund og Fortidsminder
-skal krediteres Slots- og Kulturstyrelsen og følger kildens egne vilkår.
+`src/oldtidskort/research/runestones/`. Wikidata er CC0. Data fra Fund og
+Fortidsminder skal krediteres Slots- og Kulturstyrelsen og følger kildens egne
+vilkår. Se `sources.csv` for den enkelte kilde.

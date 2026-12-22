@@ -1,3 +1,8 @@
+"""Research data model: reproducible records with explicit provenance.
+
+Field names and enum values are part of the published CSV contract.
+"""
+
 from __future__ import annotations
 
 from enum import StrEnum
@@ -87,11 +92,11 @@ class LocationAssessment(BaseModel):
     @model_validator(mode="after")
     def coordinates_are_complete(self) -> LocationAssessment:
         if (self.lon is None) != (self.lat is None):
-            raise ValueError("lon og lat skal begge være udfyldt eller begge mangle")
+            raise ValueError("lon and lat must both be set or both be missing")
         if self.coordinate_method is CoordinateMethod.UNKNOWN and self.lon is not None:
-            raise ValueError("ukendt metode må ikke have koordinater")
+            raise ValueError("an unknown coordinate method must not have coordinates")
         if self.coordinate_method is not CoordinateMethod.UNKNOWN and self.lon is None:
-            raise ValueError("en kendt koordinatmetode kræver koordinater")
+            raise ValueError("a known coordinate method requires coordinates")
         return self
 
 

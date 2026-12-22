@@ -1,3 +1,5 @@
+"""The `Source` protocol and the source registry."""
+
 from __future__ import annotations
 
 from collections.abc import Iterator
@@ -9,17 +11,19 @@ from ..core.models import Site
 
 @runtime_checkable
 class Source(Protocol):
-    """Kontrakt for en datakilde: hent rå data, og oversæt til `Site`."""
+    """Contract for a data source: fetch raw data and translate it to `Site`."""
 
     name: str
     license: str
     homepage: str
 
     def fetch(self, raw_dir: Path, refresh: bool = False) -> Path:
-        """Henter rå data ned og returnerer stien til filen (cache-venligt)."""
+        """Download the raw data and return the path to the file (cache-friendly)."""
+        ...
 
     def parse(self, raw_path: Path) -> Iterator[Site]:
-        """Oversætter rå data til kanoniske `Site`-objekter."""
+        """Translate raw data into canonical `Site` objects."""
+        ...
 
 
 REGISTRY: dict[str, Source] = {}
