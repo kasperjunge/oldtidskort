@@ -1,10 +1,11 @@
-"""Mapping fra kildernes fritekst-perioder til vores `Period`."""
+"""Mapping from the sources' free-text periods to our `Period`."""
 
 from __future__ import annotations
 
 from .models import Period
 
-# Kilderne (især Fund og Fortidsminder) bruger mange varianter; udvid efter behov.
+# The sources (especially Fund og Fortidsminder) use many variants; extend as
+# needed. The keywords are Danish because the source texts are.
 _KEYWORDS: list[tuple[str, Period]] = [
     ("vikingetid", Period.VIKINGETID),
     ("viking", Period.VIKINGETID),
@@ -28,8 +29,8 @@ def parse_period(raw: str | None) -> Period:
     return Period.UKENDT
 
 
-# Grove årstalsgrænser for dansk periodisering (vikingetid regnes ca. 750-1050,
-# middelalder til reformationen 1536).
+# Rough year boundaries for the Danish periodisation (the Viking Age is taken as
+# c. 750-1050, the Middle Ages run until the Reformation in 1536).
 def period_for_year(year: int | None) -> Period:
     if year is None:
         return Period.UKENDT

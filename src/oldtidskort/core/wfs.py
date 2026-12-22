@@ -1,20 +1,22 @@
-"""Minimal WFS-klient.
+"""Minimal WFS client.
 
-Vi hardcoder ikke lagnavne: `capabilities()` henter dem fra serveren, så en
-omdøbning hos udbyderen giver en forståelig fejl i stedet for et tomt datasæt.
+Layer names are not hard-coded: `capabilities()` fetches them from the server,
+so a rename at the provider gives an understandable error instead of an empty
+dataset.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from xml.etree import ElementTree
 
 import httpx
 
 from .http import request
 
-# GeoJSON er ikke garanteret på ældre GeoServer-installationer; rækkefølgen er
-# vores præference, og `pick_output_format` vælger den første understøttede.
+# GeoJSON is not guaranteed on older GeoServer installations; the order is our
+# preference, and `pick_output_format` picks the first supported one.
 PREFERRED_FORMATS = (
     "application/json",
     "json",
@@ -35,8 +37,10 @@ def _localname(tag: str) -> str:
 
 
 def capabilities(http: httpx.Client, url: str, version: str = "1.1.0") -> list[FeatureType]:
-    """Henter og parser GetCapabilities. Namespace-agnostisk, da WFS 1.0/1.1/2.0
-    bruger hver sit namespace."""
+    """Fetch and parse GetCapabilities.
+
+    Namespace-agnostic, since WFS 1.0/1.1/2.0 each use their own namespace.
+    """
     response = request(
         http,
         "GET",
@@ -85,7 +89,7 @@ def pick_output_format(available: set[str]) -> str:
         if candidate in lowered:
             return lowered[candidate]
     raise RuntimeError(
-        "Serveren tilbyder ikke GeoJSON. Tilgængelige formater: " + ", ".join(sorted(available))
+        "The server does not offer GeoJSON. Available formats: " + ", ".join(sorted(available))
     )
 
 
@@ -99,12 +103,12 @@ def get_features(
     srs: str = "EPSG:4326",
     page_size: int = 5000,
     max_features: int | None = None,
-) -> list[dict]:
-    """Henter alle features med paging. Returnerer GeoJSON-features."""
-    # WFS 1.0.0 kender ikke startIndex; der falder vi tilbage til ét stort kald.
+) -> list[dict[str, Any]]:
+    """Fetch all features with paging. Returns GeoJSON features."""
+    # WFS 1.0.0 has no startIndex; there we fall back to one big request.
     supports_paging = version >= "1.1.0"
     key = "typeNames" if version.startswith("2") else "typeName"
-    features: list[dict] = []
+    features: list[dict[str, Any]] = []
     start = 0
     while True:
         params = {

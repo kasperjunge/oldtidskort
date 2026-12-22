@@ -1,9 +1,12 @@
-"""Runestensfund.
+"""Runestones from Wikidata (the simple map source).
 
-Danmarks Runeindskrifter (runer.ku.dk) har ingen offentlig API, så primær
-kilde er Wikidata: runesten og runeindskrifter i Danmark har typisk både
-DR-nummer, koordinat og datering, og data er CC0. En manuelt kurateret CSV i
-`data/raw/runesten.csv` supplerer/overskriver, når Wikidata mangler noget.
+Danmarks Runeindskrifter (runer.ku.dk) has no public API, so the primary source
+is Wikidata: runestones and runic inscriptions in Denmark usually have a DR
+number, a coordinate and a dating, and the data is CC0. A hand-maintained CSV
+in `data/raw/runesten.csv` supplements/overrides Wikidata where it is lacking.
+
+The documented runestone research layer shown on the map is built separately
+by `oldtidskort build runestones` (see `oldtidskort.research.runestones`).
 """
 
 from __future__ import annotations
@@ -12,16 +15,16 @@ import csv
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from ..core.http import client, request
 from ..core.models import Period, Site, SiteType
 from ..core.periods import parse_period, period_for_year
+from ..core.wikidata import SPARQL_URL, catalog_key, entity_id, parse_point
 from .base import register
 
-SPARQL_URL = "https://query.wikidata.org/sparql"
-
-# Q24566025 = nordisk runesten; P17 = land, Q35 = Danmark.
-# P625 = koordinat, P1261 = Rundata-katalognummer (fx DR 42).
+# Q24566025 = Nordic runestone; P17 = country, Q35 = Denmark.
+# P625 = coordinate, P1261 = Rundata catalogue number (e.g. DR 42).
 QUERY = """
 SELECT ?item ?itemLabel ?coord ?inception ?admin ?adminLabel ?catalog WHERE {
   ?item wdt:P31 wd:Q24566025 ;
@@ -59,43 +62,44 @@ class Runesten:
         return target
 
     def parse(self, raw_path: Path) -> Iterator[Site]:
-        wikidata = list(self._parse_wikidata(raw_path))
-        curated = list(self._parse_csv(raw_path.parent / "runesten.csv"))
+        wikidata = list(self.parse_wikidata(raw_path))
+        curated = list(self.parse_csv(raw_path.parent / "runesten.csv"))
         curated_by_catalog = {
-            _catalog_key(site.source_id): site for site in curated if _catalog_key(site.source_id)
+            catalog_key(site.source_id): site for site in curated if catalog_key(site.source_id)
         }
 
         used_catalogs: set[str] = set()
         for site in wikidata:
-            catalog = _catalog_key(site.extra.get("katalognummer"))
+            catalog = catalog_key(site.extra.get("katalognummer"))
             override = curated_by_catalog.get(catalog)
             if override is None:
                 yield site
                 continue
             used_catalogs.add(catalog)
-            # Bevar Wikidata-QID'et som stabilt id, men lad den kuraterede række
-            # rette de felter, der faktisk er udfyldt i CSV'en.
-            updates = {
+            # Keep the Wikidata QID as the stable id, but let the curated row
+            # correct the fields that are actually filled in in the CSV.
+            updates: dict[str, Any] = {
                 field: value
                 for field, value in override.model_dump().items()
-                if value not in (None, "", {}) and field not in {"id", "source", "source_id", "extra"}
+                if value not in (None, "", {})
+                and field not in {"id", "source", "source_id", "extra"}
             }
             updates["extra"] = {**site.extra, "katalognummer": override.source_id}
             updates["license"] = f"{site.license}; kurateret supplement"
             yield site.model_copy(update=updates)
 
         for site in curated:
-            if _catalog_key(site.source_id) not in used_catalogs:
+            if catalog_key(site.source_id) not in used_catalogs:
                 yield site
 
-    def _parse_wikidata(self, raw_path: Path) -> Iterator[Site]:
+    def parse_wikidata(self, raw_path: Path) -> Iterator[Site]:
         payload = json.loads(raw_path.read_text(encoding="utf-8"))
         for row in payload.get("results", {}).get("bindings", []):
-            coords = _parse_point(row["coord"]["value"])
+            coords = parse_point(row["coord"]["value"])
             if coords is None:
                 continue
             lon, lat = coords
-            qid = row["item"]["value"].rsplit("/", 1)[-1]
+            qid = entity_id(row["item"]["value"])
             inception = row.get("inception", {}).get("value")
             catalog = row.get("catalog", {}).get("value")
             yield Site(
@@ -106,8 +110,8 @@ class Runesten:
                 name=row.get("itemLabel", {}).get("value"),
                 lon=lon,
                 lat=lat,
-                # Langt de fleste danske runesten er vikingetid; vi lader kun
-                # eksplicit datering overskrive den antagelse.
+                # By far most Danish runestones are Viking Age; only an explicit
+                # dating may override that assumption.
                 period_raw=inception,
                 period=period_for_year(_year(inception)) if inception else Period.VIKINGETID,
                 year_from=_year(inception),
@@ -117,11 +121,12 @@ class Runesten:
                 extra={"katalognummer": catalog},
             )
 
-    def _parse_csv(self, csv_path: Path) -> Iterator[Site]:
+    def parse_csv(self, csv_path: Path) -> Iterator[Site]:
         if not csv_path.exists():
             return
         with csv_path.open(encoding="utf-8", newline="") as handle:
             for row in csv.DictReader(handle):
+                dating = row.get("datering")
                 yield Site(
                     id=f"{self.name}:{row['dr_nummer']}",
                     source=self.name,
@@ -130,37 +135,21 @@ class Runesten:
                     name=row.get("navn") or None,
                     lon=float(row["lon"]),
                     lat=float(row["lat"]),
-                    period_raw=row.get("datering"),
-                    period=parse_period(row.get("datering")) if row.get("datering") else Period.VIKINGETID,
+                    period_raw=dating,
+                    period=parse_period(dating) if dating else Period.VIKINGETID,
                     municipality=row.get("kommune") or None,
                     url=row.get("kilde_url") or None,
                     license="kurateret",
                 )
 
 
-def _parse_point(wkt: str) -> tuple[float, float] | None:
-    """Wikidata leverer 'Point(9.419 55.756)' — lon først."""
-    if not wkt.startswith("Point("):
-        return None
-    lon, _, lat = wkt[len("Point(") : -1].partition(" ")
-    try:
-        return float(lon), float(lat)
-    except ValueError:
-        return None
-
-
 def _year(value: str | None) -> int | None:
-    """Wikidata-datoer er ISO 8601, evt. med negativt år."""
+    """Wikidata dates are ISO 8601, possibly with a negative year."""
     if not value:
         return None
     head = value.lstrip("+")
     digits = head[:4]
     return int(digits) if digits.isdigit() else None
-
-
-def _catalog_key(value: object) -> str:
-    """Normalisér fx `DR 42` og `dr42`, så CSV kan overskrive Wikidata."""
-    return "".join(character for character in str(value or "").upper() if character.isalnum())
 
 
 register(Runesten())

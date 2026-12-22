@@ -1,8 +1,8 @@
-"""Middelalderlige og senere kirker.
+"""Medieval and later churches.
 
-Kilde: OpenStreetMap via Overpass. Bred dækning (stort set alle danske
-sognekirker er kortlagt) og fri licens. `start_date` er ujævnt udfyldt, så
-periode udledes af både datering og `historic`-tags.
+Source: OpenStreetMap via Overpass. Broad coverage (practically every Danish
+parish church is mapped) and an open licence. `start_date` is unevenly filled
+in, so the period is derived from both the dating and `historic` tags.
 """
 
 from __future__ import annotations
@@ -11,19 +11,12 @@ import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
-import httpx
-
-from ..core.http import client, request
 from ..core.models import Period, Site, SiteType
+from ..core.overpass import fetch_overpass
 from ..core.periods import parse_period
 from .base import register
-
-# Overpass har flere spejle; vi prøver dem i rækkefølge ved travlhed.
-OVERPASS_URLS = (
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-)
 
 QUERY = """
 [out:json][timeout:600];
@@ -37,8 +30,7 @@ area["ISO3166-1"="DK"][admin_level=2]->.dk;
 out center tags;
 """
 
-#: Kirker uden datering skal ikke antages middelalderlige; kun eksplicitte
-#: signaler tæller.
+#: Undated churches must not be assumed medieval; only explicit signals count.
 _MEDIEVAL_TAGS = {"church", "monastery", "ruins"}
 
 
@@ -52,16 +44,7 @@ class Kirker:
         target = raw_dir / f"{self.name}.json"
         if target.exists() and not refresh:
             return target
-        errors: list[str] = []
-        with client() as http:
-            for url in OVERPASS_URLS:
-                try:
-                    response = request(http, "POST", url, data={"data": QUERY})
-                    target.write_bytes(response.content)
-                    return target
-                except (RuntimeError, httpx.HTTPError) as error:
-                    errors.append(f"{url}: {error}")
-        raise RuntimeError("Overpass svarede ikke:\n  " + "\n  ".join(errors))
+        return fetch_overpass(QUERY, target)
 
     def parse(self, raw_path: Path) -> Iterator[Site]:
         payload = json.loads(raw_path.read_text(encoding="utf-8"))
@@ -97,20 +80,22 @@ class Kirker:
 
 
 def parse_osm_year(value: str | None) -> int | None:
-    """Tidligste årstal i OSM `start_date`: '1180', 'C12', '~1150', '1180-01-01'."""
+    """Earliest year in OSM `start_date`: '1180', 'C12', '~1150', '1180-01-01'."""
     if not value:
         return None
     century = re.fullmatch(r"[Cc](\d{1,2})", value.strip())
     if century:
-        # 'C12' er 1100-tallet, dvs. år 1101-1200.
+        # 'C12' is the 12th century, i.e. the years 1101-1200.
         return (int(century.group(1)) - 1) * 100 + 1
     match = re.search(r"\d{3,4}", value)
     return int(match.group()) if match else None
 
 
-def period_for(value: str | None, tags: dict) -> Period:
-    """Et århundrede placeres efter sin midte — 'C11' er en kirke fra
-    1000-tallet, ikke nødvendigvis fra år 1001."""
+def period_for(value: str | None, tags: dict[str, Any]) -> Period:
+    """Place a century by its midpoint.
+
+    'C11' is a church from the 11th century, not necessarily from the year 1001.
+    """
     year = parse_osm_year(value)
     if year is not None:
         if value and re.fullmatch(r"[Cc]\d{1,2}", value.strip()):

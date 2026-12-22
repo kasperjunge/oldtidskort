@@ -1,9 +1,9 @@
-"""Datering af danske bebyggelsesnavne ud fra navneendelsen.
+"""Dating Danish settlement names by their suffix.
 
-Klassifikationen ligger som kurateret data i
-`data/curated/placename_suffixes/`, ikke i koden, så den faglige vurdering kan
-læses og reviewes for sig. Se mappens README for forbeholdene — en endelse
-daterer navnetypen, ikke nødvendigvis bebyggelsen.
+The classification lives as curated data in `data/curated/placename_suffixes/`,
+not in code, so the scholarly assessment can be read and reviewed on its own.
+See that directory's README for the caveats: a suffix dates the name type, not
+necessarily the settlement.
 """
 
 from __future__ import annotations
@@ -13,17 +13,16 @@ import functools
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..paths import PLACENAME_SUFFIXES_DIR
 from .models import Period
 
-CURATED_DIR = Path(__file__).resolve().parents[3] / "data" / "curated" / "placename_suffixes"
-
-#: Uden en rimelig stamme foran endelsen er matchet oftest tilfældigt.
+#: Without a reasonable stem in front of the suffix the match is usually accidental.
 MIN_STEM = 2
 
 
 @dataclass(frozen=True)
 class Suffix:
-    """Én endelsesform og den datering, navnelaget tilskrives."""
+    """One suffix form and the dating attributed to its name layer."""
 
     suffix: str
     family: str
@@ -41,8 +40,8 @@ def _int(value: str) -> int | None:
 
 
 @functools.cache
-def load_suffixes(curated_dir: Path = CURATED_DIR) -> tuple[Suffix, ...]:
-    """Endelser sorteret længst først, så '-strup' vinder over '-rup'."""
+def load_suffixes(curated_dir: Path = PLACENAME_SUFFIXES_DIR) -> tuple[Suffix, ...]:
+    """Suffixes sorted longest first, so '-strup' wins over '-rup'."""
     with (curated_dir / "suffixes.csv").open(encoding="utf-8") as handle:
         rows = [
             Suffix(
@@ -62,8 +61,8 @@ def load_suffixes(curated_dir: Path = CURATED_DIR) -> tuple[Suffix, ...]:
 
 
 @functools.cache
-def load_exceptions(curated_dir: Path = CURATED_DIR) -> dict[str, str]:
-    """Navn (casefoldet) → `family`, eller 'none' når navnet ikke skal dateres."""
+def load_exceptions(curated_dir: Path = PLACENAME_SUFFIXES_DIR) -> dict[str, str]:
+    """Name (casefolded) -> `family`, or 'none' when the name must not be dated."""
     path = curated_dir / "exceptions.csv"
     if not path.exists():
         return {}
@@ -82,10 +81,10 @@ def _by_family(curated_dir: Path) -> dict[str, Suffix]:
     return families
 
 
-def classify(name: str | None, curated_dir: Path = CURATED_DIR) -> Suffix | None:
-    """Finder navnelaget for et bebyggelsesnavn, eller None hvis intet passer.
+def classify(name: str | None, curated_dir: Path = PLACENAME_SUFFIXES_DIR) -> Suffix | None:
+    """Find the name layer of a settlement name, or None if nothing matches.
 
-    Sammensatte navne vurderes på sidste ord: 'Store Heddinge' → 'Heddinge'.
+    Compound names are judged on their last word: 'Store Heddinge' -> 'Heddinge'.
     """
     if not name:
         return None

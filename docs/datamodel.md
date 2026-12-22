@@ -13,6 +13,10 @@ Designvalg:
   (`core/geo.py`).
 - **To formater ud**: GeoJSON til kortlag, Parquet til analyse.
 
+Kortet bruger ikke GeoJSON-filerne direkte. `oldtidskort site data` pakker de
+fire kortlag til det kompakte format `oldtidskort-v2`; se
+[arkitektur.md](arkitektur.md#dataformatet-oldtidskort-v2).
+
 ## Perioder
 `Period` er bevidst grov (stenalder → renæssance), fordi det er den opløsning
 kortets tidsfilter skal bruge. To veje ind:

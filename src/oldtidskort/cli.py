@@ -1,137 +1,176 @@
+"""Command-line interface: `oldtidskort --help`."""
+
 from __future__ import annotations
 
-import functools
-import http.server
-import webbrowser
 from pathlib import Path
+from typing import Annotated
 
 import typer
 from rich.console import Console
 
 from .core.http import client
-from .core.io import PROCESSED_DIR, RAW_DIR
 from .core.wfs import capabilities
-from .pipeline import build, build_all
-from .research.runestones import (
-    build_dataset as build_runestone_research,
-)
-from .research.runestones import (
-    fetch as fetch_runestone_research,
-)
-from .research.runestones import (
-    fetch_runor,
-    write_location_geojson,
-)
-from .research.runestones import (
-    validate_foreign_keys as validate_runestone_research,
-)
-from .research.runestones import (
-    write_dataset as write_runestone_research,
-)
+from .paths import project_paths
+from .pipeline import RUNESTONES, build, build_all, build_runestones, build_targets
+from .site import LAYERS as SITE_LAYERS
+from .site import MIN_COUNTS, MissingInputError, SiteValidationError, build_site_data, layer_paths
+from .site import validate_site as validate_site_dir
 from .sources import REGISTRY
 
-app = typer.Typer(help="Byg danske historiske datasæt til kortvisualisering.", no_args_is_help=True)
-console = Console()
-PROJECT_DIR = Path(__file__).resolve().parents[2]
-CURATED_RUNESTONES = PROJECT_DIR / "data" / "curated" / "runestones"
+app = typer.Typer(
+    help="Build Danish historical datasets and the data for the Oldtidskort web map.",
+    no_args_is_help=True,
+)
+site_app = typer.Typer(
+    help="Prepare and check the static web map (web/).",
+    no_args_is_help=True,
+)
+app.add_typer(site_app, name="site")
+#: Build target for exactly the processed layers the web map reads.
+MAP = "map"
+# soft_wrap: never break paths and commands in messages across lines.
+console = Console(soft_wrap=True)
 
 
-@app.command("list")
-def list_sources() -> None:
-    """Vis tilgængelige datakilder."""
+@app.command("sources")
+def sources_command() -> None:
+    """List the available data sources."""
     for name, source in REGISTRY.items():
-        console.print(f"[bold]{name}[/bold]\n  licens: {source.license}\n  kilde:  {source.homepage}")
+        console.print(
+            f"[bold]{name}[/bold]\n  license: {source.license}\n  source:  {source.homepage}"
+        )
+    console.print(
+        f"[bold]{RUNESTONES}[/bold]\n"
+        "  documented runestone research: Wikidata + Runor + Fund og Fortidsminder\n"
+        "  output:  data/derived/runestones/*.csv, data/processed/runesten_lokationer.geojson"
+    )
 
 
 @app.command("build")
 def build_command(
-    source: str = typer.Argument(..., help="Kildenavn, eller 'all' for alle + samlet datasæt"),
-    refresh: bool = typer.Option(False, "--refresh", help="Hent kildedata på ny."),
+    name: Annotated[
+        str,
+        typer.Argument(
+            help="A source from 'oldtidskort sources', 'runestones', 'map' for exactly the "
+            "layers the web map uses, or 'all' for every source plus the combined dataset.",
+        ),
+    ],
+    refresh: Annotated[
+        bool, typer.Option("--refresh", help="Download source data again instead of the cache.")
+    ] = False,
 ) -> None:
-    """Hent, normalisér og skriv datasæt til data/processed/."""
-    if source == "all":
-        reports, paths = build_all(RAW_DIR, PROCESSED_DIR, refresh=refresh)
+    """Fetch, normalise and write datasets to data/processed/."""
+    paths = project_paths()
+    if name == "all":
+        # Registry sources first: the runestone research reads the raw
+        # fund_og_fortidsminder dump that its build downloads.
+        reports, combined = build_all(paths.raw_dir, paths.processed_dir, refresh=refresh)
         for report in reports:
             console.print(report.summary())
-        for path in paths:
-            console.print(f"skrev {path}")
+            _print_paths(report.paths)
+        _print_paths(combined)
+        _build_runestones(refresh)
         return
-    if source not in REGISTRY:
-        raise typer.BadParameter(f"ukendt kilde: {source}. Se 'oldtidskort list'.")
-    report = build(source, RAW_DIR, PROCESSED_DIR, refresh=refresh)
+    if name == MAP:
+        # Only the layers in lokaliteter.json; registry sources first, as for 'all'.
+        for source in dict.fromkeys(SITE_LAYERS.values()):
+            if source != RUNESTONES:
+                report = build(source, paths.raw_dir, paths.processed_dir, refresh=refresh)
+                console.print(report.summary())
+                _print_paths(report.paths)
+        _build_runestones(refresh)
+        return
+    if name == RUNESTONES:
+        _build_runestones(refresh)
+        return
+    if name not in REGISTRY:
+        targets = ", ".join([*build_targets(), MAP, "all"])
+        raise typer.BadParameter(f"unknown build target: {name}. Choose one of: {targets}.")
+    report = build(name, paths.raw_dir, paths.processed_dir, refresh=refresh)
     console.print(report.summary())
-    for path in report.paths:
-        console.print(f"skrev {path}")
+    _print_paths(report.paths)
 
 
-@app.command("map")
-def map_command(
-    port: int = typer.Option(8000, min=1, max=65535, help="Lokal port til kortet."),
-    refresh: bool = typer.Option(False, "--refresh", help="Hent og byg kildedata på ny."),
-    open_browser: bool = typer.Option(True, "--open/--no-open", help="Åbn kortet i browseren."),
+def _build_runestones(refresh: bool) -> None:
+    paths = project_paths()
+    report = build_runestones(
+        paths.raw_dir, paths.processed_dir, paths.runestones_dir, refresh=refresh
+    )
+    console.print(report.summary())
+    _print_paths(report.paths)
+
+
+def _print_paths(paths: list[Path]) -> None:
+    for path in paths:
+        console.print(f"wrote {path}")
+
+
+@site_app.command("data")
+def site_data_command(
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out", help="Output file. Default: web/public/data/lokaliteter.json.", dir_okay=False
+        ),
+    ] = None,
 ) -> None:
-    """Byg data ved behov og vis det interaktive oldtidskort."""
-    mounds = PROCESSED_DIR / "fund_og_fortidsminder.geojson"
-    if refresh or not mounds.exists():
-        console.print("Bygger kortlaget fund_og_fortidsminder …")
-        report = build("fund_og_fortidsminder", RAW_DIR, PROCESSED_DIR, refresh=refresh)
-        console.print(report.summary())
-
-    research_geojson = PROCESSED_DIR / "runesten_lokationer.geojson"
-    if refresh or not research_geojson.exists():
-        console.print("Bygger det dokumenterede runestenslag …")
-        wikidata = fetch_runestone_research(
-            RAW_DIR / "runestone_research.json", refresh=refresh
-        )
-        runor = fetch_runor(RAW_DIR / "runor_api_2020.json", refresh=refresh)
-        research = build_runestone_research(
-            wikidata, RAW_DIR / "fund_og_fortidsminder.json", runor
-        )
-        validate_runestone_research(research)
-        write_runestone_research(research, CURATED_RUNESTONES)
-        feature_count = write_location_geojson(research, research_geojson)
-        console.print(f"runesten: {feature_count} dokumenterede stedvurderinger")
-
-    bynavne = PROCESSED_DIR / "bynavne_osm.geojson"
-    if refresh or not bynavne.exists():
-        console.print("Bygger bynavnelaget …")
-        console.print(build("bynavne_osm", RAW_DIR, PROCESSED_DIR, refresh=refresh).summary())
-
-    kirker = PROCESSED_DIR / "kirker_osm.geojson"
-    if refresh or not kirker.exists():
-        console.print("Bygger kirkelaget …")
-        console.print(build("kirker_osm", RAW_DIR, PROCESSED_DIR, refresh=refresh).summary())
-
-    url = f"http://127.0.0.1:{port}/web/"
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=PROJECT_DIR)
+    """Write the compact map data (lokaliteter.json) from data/processed/."""
+    paths = project_paths()
+    target = out or paths.web_data_file
     try:
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError as error:
-        raise typer.BadParameter(f"port {port} kan ikke bruges: {error}") from error
+        count, written = build_site_data(layer_paths(paths.processed_dir), target)
+    except MissingInputError as error:
+        console.print(f"[red]{error}[/red]")
+        raise typer.Exit(1) from error
+    size = written.stat().st_size / 1_000_000
+    console.print(f"Wrote {count:,} features -> {written} ({size:.1f} MB)")
 
-    console.print(f"[bold green]Kortet er klar:[/bold green] {url}")
-    console.print("Tryk Ctrl+C for at stoppe serveren.")
-    if open_browser:
-        webbrowser.open(url)
+
+@site_app.command("validate")
+def site_validate_command(
+    dist_dir: Annotated[
+        Path | None,
+        typer.Argument(help="Built site directory. Default: web/dist.", file_okay=False),
+    ] = None,
+    min_counts: Annotated[
+        bool,
+        typer.Option(
+            "--min-counts/--no-min-counts",
+            help="Require the minimum feature count per site type (see site.MIN_COUNTS). "
+            "Turn off only for test data.",
+        ),
+    ] = True,
+) -> None:
+    """Check that a built site has index.html and complete map data."""
+    target = dist_dir or project_paths().site_dist_dir
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        console.print("\nKortserveren er stoppet.")
-    finally:
-        server.server_close()
+        summary = validate_site_dir(target, MIN_COUNTS if min_counts else None)
+    except SiteValidationError as error:
+        console.print(f"[red]Invalid site in {target}: {error}[/red]")
+        raise typer.Exit(1) from error
+    console.print(f"Validated: {summary.summary()}")
 
 
 @app.command("inspect")
-def inspect_command(source: str = typer.Argument("fund_og_fortidsminder")) -> None:
-    """Vis hvilke WFS-lag en kilde faktisk tilbyder (til fejlsøgning)."""
+def inspect_command(
+    source: Annotated[
+        str, typer.Argument(help="A WFS source from 'oldtidskort sources'.")
+    ] = "fund_og_fortidsminder",
+) -> None:
+    """Show which WFS layers a source actually offers (for debugging)."""
+    if source not in REGISTRY:
+        raise typer.BadParameter(f"unknown source: {source}. See 'oldtidskort sources'.")
     adapter = REGISTRY[source]
-    if not hasattr(adapter, "endpoints"):
-        raise typer.BadParameter(f"{source} er ikke en WFS-kilde")
+    endpoints = getattr(adapter, "endpoints", None)
+    if endpoints is None:
+        raise typer.BadParameter(f"{source} is not a WFS source")
     with client() as http:
-        for endpoint in adapter.endpoints():
+        for endpoint in endpoints():
             console.print(f"[bold]{endpoint}[/bold]")
             try:
                 for feature_type in capabilities(http, endpoint):
-                    console.print(f"  {feature_type.name}  ({feature_type.srs})  {feature_type.title}")
-            except Exception as error:  # noqa: BLE001 — diagnostik skal vise alt
+                    console.print(
+                        f"  {feature_type.name}  ({feature_type.srs})  {feature_type.title}"
+                    )
+            except Exception as error:  # diagnostics should show every failure
                 console.print(f"  [red]{error}[/red]")

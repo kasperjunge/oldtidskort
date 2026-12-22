@@ -44,3 +44,19 @@ ophavsretligt beskyttede og refereres kun; ingen tekst er kopieret hertil.
 4. Der skal være mindst to bogstaver stamme tilbage foran endelsen, så korte
    navne ikke fejlmatches.
 5. Uden match får bynavnet `period = ukendt` og ingen `family`.
+
+## Brug og ændringer
+
+Datasættet er håndkurateret og en del af kildekoden: det rettes af mennesker
+og reviewes i pull requests. Det læses af `src/oldtidskort/core/placenames.py`
+(stien kommer fra `PLACENAME_SUFFIXES_DIR` i `src/oldtidskort/paths.py`) og
+bruges, når bynavnelaget bygges:
+
+```bash
+uv run oldtidskort build bynavne_osm   # skriver data/processed/bynavne_osm.geojson
+make site-data                         # opdaterer kortdata til make dev
+```
+
+Ændringer skal begrundes: tilføj værket i `sources.csv`, og hold undtagelser i
+`exceptions.csv` til dokumenterede enkelttilfælde. Kør `make test` bagefter —
+`tests/test_placenames.py` tester matchreglerne ovenfor.

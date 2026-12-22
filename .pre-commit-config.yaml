@@ -1,0 +1,35 @@
+# Install with `make setup` (or `uvx pre-commit install`); run on everything with
+# `uvx pre-commit run --all-files`.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        # Lockfiles are expected to be large.
+        args: ["--maxkb=1024"]
+        exclude: ^(uv\.lock|web/package-lock\.json)$
+
+  # Keep this rev in step with the ruff version in uv.lock.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.16.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Uses the prettier version from web/package-lock.json (run `make setup` first).
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier (web)
+        language: system
+        files: ^web/
+        entry: >-
+          bash -c 'cd web && args=(); for f in "$@"; do args+=("${f#web/}"); done;
+          exec npx --no-install prettier --write --ignore-unknown "${args[@]}"' --

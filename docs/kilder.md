@@ -36,16 +36,25 @@ er ikke udgivet som maskinlæsbart datasæt.
 ## Runesten
 Danmarks Runeindskrifter (runer.ku.dk) har ingen offentlig API. Wikidata-laget
 henter nordiske runesten (Q24566025) i Danmark med koordinat og ofte DR-nummer (P1261).
-Manglende sten kan tilføjes i `data/raw/runesten.csv` med kolonnerne
-`dr_nummer,navn,lon,lat,datering,kommune,kilde_url`.
-Hvis CSV og Wikidata har samme DR-nummer (uanset mellemrum og store/små
-bogstaver), overskriver CSV'ens udfyldte felter Wikidata uden at skabe en dublet.
+Kun til dette rene Wikidata-lag (`runesten`), som ikke vises på kortet: lokale
+tilføjelser kan lægges i den ikke-committede `data/raw/runesten.csv` med
+kolonnerne `dr_nummer,navn,lon,lat,datering,kommune,kilde_url`. Hvis CSV og
+Wikidata har samme DR-nummer (uanset mellemrum og store/små bogstaver),
+overskriver CSV'ens udfyldte felter Wikidata uden at skabe en dublet.
+Rettelser til kortets runesten skal i stedet ske i importlogikken i
+`src/oldtidskort/research/runestones/`.
 
 Det dokumenterede researchdatasæt bruger desuden Samnordisk runtextdatabases
 officielle Runor-API, udgave 2020. Den kilde skelner mellem ældst belagte og
 nuværende koordinater, oplyser proveniens, placering, bevaringsstatus og om en
 placering udtrykkeligt er oprindelig. Fund og Fortidsminder importeres som
 registerobservationer og sammenkobles kun med en sten via dokumenterede ID'er.
+
+Researchdatasættet bygges med `uv run oldtidskort build runestones` og skrives
+til `data/derived/runestones/` (genereret — rediger ikke i hånden) samt
+kortlaget `data/processed/runesten_lokationer.geojson`, som er det, kortet
+viser. Det rene Wikidata-lag (`oldtidskort build runesten`) bygges stadig og
+indgår i det samlede `alle_lokaliteter`, men ikke i kortet.
 
 ## Bynavne
 `place`-noderne `city|town|village|hamlet|suburb` hentes fra Overpass.

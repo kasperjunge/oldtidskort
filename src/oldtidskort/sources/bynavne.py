@@ -1,12 +1,12 @@
-"""Danske bebyggelsesnavne dateret efter navneendelse.
+"""Danish settlement names dated by their suffix.
 
-Kilde: OpenStreetMap via Overpass — `place`-noder dækker stort set alle danske
-byer og landsbyer og har fri licens. Dateringen kommer ikke fra OSM, men fra
-det kuraterede endelsesdatasæt i `data/curated/placename_suffixes/`.
+Source: OpenStreetMap via Overpass. `place` nodes cover practically every
+Danish town and village and are openly licensed. The dating does not come from
+OSM but from the curated suffix dataset in `data/curated/placename_suffixes/`.
 
-Et bynavn er ikke et fortidsminde: laget er med for at kunne holde
-bebyggelsesnavnenes kronologi op mod gravhøje og runesten på kortets fælles
-periodeakse. Se det kuraterede datasæts README for forbeholdene.
+A place name is not a monument: the layer is included so the chronology of
+settlement names can be compared with burial mounds and runestones on the
+map's shared period axis. See the curated dataset's README for the caveats.
 """
 
 from __future__ import annotations
@@ -14,21 +14,16 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
-import httpx
-
-from ..core.http import client, request
 from ..core.models import Site, SiteType
-from ..core.placenames import CURATED_DIR, classify
+from ..core.overpass import fetch_overpass
+from ..core.placenames import classify
+from ..paths import PLACENAME_SUFFIXES_DIR
 from .base import register
 
-OVERPASS_URLS = (
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-)
-
-#: Kun egentlige bebyggelser. `isolated_dwelling` og `farm` udelades: de er
-#: ujævnt kortlagt og ville skævvride tætheden.
+#: Only actual settlements. `isolated_dwelling` and `farm` are left out: they
+#: are unevenly mapped and would skew the density.
 PLACE_RANKS = ("city", "town", "village", "hamlet", "suburb")
 
 QUERY = """
@@ -41,7 +36,7 @@ out center tags;
 """
 
 
-def _population(tags: dict) -> int | None:
+def _population(tags: dict[str, Any]) -> int | None:
     value = (tags.get("population") or "").replace(".", "").replace(" ", "")
     return int(value) if value.isdigit() else None
 
@@ -51,7 +46,7 @@ class Bynavne:
     license = "ODbL 1.0 — © OpenStreetMap-bidragydere"
     homepage = "https://www.openstreetmap.org/copyright"
 
-    def __init__(self, curated_dir: Path = CURATED_DIR) -> None:
+    def __init__(self, curated_dir: Path = PLACENAME_SUFFIXES_DIR) -> None:
         self.curated_dir = curated_dir
 
     def fetch(self, raw_dir: Path, refresh: bool = False) -> Path:
@@ -59,16 +54,7 @@ class Bynavne:
         target = raw_dir / f"{self.name}.json"
         if target.exists() and not refresh:
             return target
-        errors: list[str] = []
-        with client() as http:
-            for url in OVERPASS_URLS:
-                try:
-                    response = request(http, "POST", url, data={"data": QUERY})
-                    target.write_bytes(response.content)
-                    return target
-                except (RuntimeError, httpx.HTTPError) as error:
-                    errors.append(f"{url}: {error}")
-        raise RuntimeError("Overpass svarede ikke:\n  " + "\n  ".join(errors))
+        return fetch_overpass(QUERY, target)
 
     def parse(self, raw_path: Path) -> Iterator[Site]:
         payload = json.loads(raw_path.read_text(encoding="utf-8"))

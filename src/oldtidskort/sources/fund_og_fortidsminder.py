@@ -1,9 +1,9 @@
-"""Gravhøje og andre fortidsminder fra Fund og Fortidsminder (Slots- og Kulturstyrelsen).
+"""Burial mounds and other monuments from Fund og Fortidsminder (Slots- og Kulturstyrelsen).
 
-Data hentes via styrelsens offentlige WFS. Lagnavne er ikke hardcodede: vi
-læser GetCapabilities og vælger punktlagene, så en omdøbning hos udbyderen
-giver en forståelig fejl frem for et tomt datasæt. Kør
-`oldtidskort inspect fund_og_fortidsminder` for at se, hvad serveren tilbyder.
+Data is fetched from the agency's public WFS. Layer names are not hard-coded:
+we read GetCapabilities and pick the point layers, so a rename at the provider
+gives an understandable error instead of an empty dataset. Run
+`oldtidskort inspect fund_og_fortidsminder` to see what the server offers.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 from xml.etree.ElementTree import ParseError
 
 import httpx
@@ -23,19 +23,19 @@ from ..core.periods import parse_period
 from ..core.wfs import capabilities, get_features, output_formats, pick_output_format
 from .base import register
 
-# Styrelsen har flyttet servicen mellem hosts; vi prøver de kendte i rækkefølge.
+# The agency has moved the service between hosts; we try the known ones in order.
 WFS_ENDPOINTS = (
     "https://www.kulturarv.dk/ffgeoserver/public/wfs",
     "https://www.kulturarv.dk/ffpublic/wfs",
     "https://www.kulturarv.dk/geoserver/wfs",
 )
 
-#: Punktlag med fortidsminder. Både fredede og ikke-fredede skal med — langt
-#: fra alle registrerede gravhøje er fredede.
+#: Point layers with monuments. Both protected and unprotected ones are needed:
+#: far from all registered burial mounds are protected.
 LAYER_HINTS = ("fundogfortidsminder", "fortidsminder")
 POINT_HINTS = ("punkt", "point")
 
-#: Feltnavne varierer mellem lagene; vi prøver kandidaterne i rækkefølge.
+#: Field names vary between layers; we try the candidates in order.
 FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     # `stednr` identifies an archaeological area and is shared by many monuments.
     # Production's `systemnr` is the stable locality id; the point serial is the
@@ -59,8 +59,8 @@ FIELD_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _first(props: dict, keys: tuple[str, ...]) -> str | None:
-    """Slår op case-insensitivt — GeoServer-lag blander store og små bogstaver."""
+def _first(props: dict[str, Any], keys: tuple[str, ...]) -> str | None:
+    """Look up case-insensitively: GeoServer layers mix upper and lower case."""
     lowered = {str(k).casefold(): v for k, v in props.items()}
     for key in keys:
         value = lowered.get(key)
@@ -74,8 +74,8 @@ class FundOgFortidsminder:
     license = "Offentlige data fra Slots- og Kulturstyrelsen — kreditér kilden"
     homepage = "https://www.kulturarv.dk/fundogfortidsminder/"
 
-    #: Anlægsbetegnelser der tælles som gravhøj. Kildens vokabular er stort;
-    #: matchning er substring-baseret og case-insensitiv.
+    #: Monument designations counted as burial mounds (Danish source vocabulary).
+    #: The vocabulary is large; matching is substring-based and case-insensitive.
     barrow_terms: ClassVar[tuple[str, ...]] = (
         "rundhøj",
         "langhøj",
@@ -92,8 +92,8 @@ class FundOgFortidsminder:
     def endpoints(self) -> tuple[str, ...]:
         return WFS_ENDPOINTS
 
-    def discover_layers(self, http, endpoint: str) -> list[str]:
-        """Punktlag hos udbyderen, der ser ud til at indeholde fortidsminder."""
+    def discover_layers(self, http: httpx.Client, endpoint: str) -> list[str]:
+        """Point layers at the provider that look like they contain monuments."""
         names = []
         for feature_type in capabilities(http, endpoint):
             haystack = f"{feature_type.name} {feature_type.title}".casefold()
@@ -115,10 +115,10 @@ class FundOgFortidsminder:
                 try:
                     layers = self.discover_layers(http, endpoint)
                     if not layers:
-                        errors.append(f"{endpoint}: ingen punktlag med fortidsminder")
+                        errors.append(f"{endpoint}: no point layers with monuments")
                         continue
                     output_format = pick_output_format(output_formats(http, endpoint))
-                    features: list[dict] = []
+                    features: list[dict[str, Any]] = []
                     for layer in layers:
                         features.extend(
                             get_features(http, endpoint, layer, output_format=output_format)
@@ -132,11 +132,10 @@ class FundOgFortidsminder:
                     )
                     return target
                 except (RuntimeError, httpx.HTTPError, ParseError, ValueError) as error:
-                    # Et endpoint kan være flyttet eller nede; næste kan sagtens virke.
+                    # An endpoint may have moved or be down; the next one may well work.
                     errors.append(f"{endpoint}: {error}")
         raise RuntimeError(
-            "Kunne ikke hente Fund og Fortidsminder fra nogen kendt WFS:\n  "
-            + "\n  ".join(errors)
+            "Could not fetch Fund og Fortidsminder from any known WFS:\n  " + "\n  ".join(errors)
         )
 
     def is_barrow(self, type_text: str | None) -> bool:
@@ -183,11 +182,11 @@ class FundOgFortidsminder:
             )
 
 
-def _coordinates(feature: dict) -> tuple[float, float] | None:
-    """Punktkoordinat i WGS84.
+def _coordinates(feature: dict[str, Any]) -> tuple[float, float] | None:
+    """Point coordinate in WGS84.
 
-    Vi beder om EPSG:4326, men nogle lag ignorerer `srsName` og svarer i
-    UTM32N. Store værdier afslører det, og så omprojicerer vi selv.
+    We ask for EPSG:4326, but some layers ignore `srsName` and answer in UTM32N.
+    Large values give that away, and then we reproject ourselves.
     """
     geometry = feature.get("geometry") or {}
     if geometry.get("type") != "Point":
@@ -195,7 +194,7 @@ def _coordinates(feature: dict) -> tuple[float, float] | None:
     x, y = geometry["coordinates"][:2]
     if abs(x) > 180 or abs(y) > 90:
         x, y = utm32_to_wgs84(x, y)
-    # Nogle servere svarer lat/lon i stedet for lon/lat på WFS 1.1.0.
+    # Some servers answer lat/lon instead of lon/lat on WFS 1.1.0.
     if not in_denmark(x, y) and in_denmark(y, x):
         x, y = y, x
     return x, y

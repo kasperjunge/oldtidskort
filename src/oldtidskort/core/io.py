@@ -1,4 +1,4 @@
-"""Læsning/skrivning af datasæt. Parquet internt, GeoJSON som leverance."""
+"""Reading/writing datasets. Parquet internally, GeoJSON as the deliverable."""
 
 from __future__ import annotations
 
@@ -10,19 +10,15 @@ import geopandas as gpd
 import pandas as pd
 from shapely.geometry import Point
 
+from ..paths import PROCESSED_DIR
 from .models import Site
-
-DATA_DIR = Path(__file__).resolve().parents[3] / "data"
-RAW_DIR = DATA_DIR / "raw"
-INTERIM_DIR = DATA_DIR / "interim"
-PROCESSED_DIR = DATA_DIR / "processed"
 
 
 def to_geodataframe(sites: Iterable[Site]) -> gpd.GeoDataFrame:
     rows = []
     for site in sites:
         row = site.model_dump(mode="json")
-        # GeoJSON har ingen indlejrede objekter; `extra` gemmes som JSON-tekst.
+        # GeoJSON has no nested objects; `extra` is stored as a JSON string.
         extra = {k: v for k, v in row["extra"].items() if v is not None}
         row["extra"] = json.dumps(extra, ensure_ascii=False) if extra else None
         rows.append(row)
@@ -32,7 +28,7 @@ def to_geodataframe(sites: Iterable[Site]) -> gpd.GeoDataFrame:
 
 
 def write_dataset(sites: Iterable[Site], name: str, out_dir: Path = PROCESSED_DIR) -> list[Path]:
-    """Skriver både GeoJSON (til kort) og Parquet (til analyse)."""
+    """Write both GeoJSON (for the map) and Parquet (for analysis)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     gdf = to_geodataframe(sites)
     geojson = out_dir / f"{name}.geojson"
