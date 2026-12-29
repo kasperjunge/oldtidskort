@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Guide for coding agents (Codex, Claude Code, ...) working in this repository.
-`CLAUDE.md` only imports this file; keep all agent guidance here.
+Keep all agent guidance in this file.
 
 ## Purpose
 
